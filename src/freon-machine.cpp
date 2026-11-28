@@ -262,6 +262,7 @@ struct Audio {
     std::atomic<float> cpu{0}, cpuPeak{0};
     std::atomic<bool> dither16{false}; uint32_t dRng = 22222u;
     std::atomic<uint64_t> calls{0}; std::atomic<unsigned> xruns{0}, late{0};      // vigilante: el audio sigue vivo
+    std::atomic<unsigned> blkFrames{256};   // tamaño del bloque de la interfaz abierta (para saber cuántas llamadas por segundo son normales)
     std::atomic<float> bpmPub{120}; std::atomic<bool> clkPub{false}, runPub{false};   // copias seguras para el hilo de control
     std::atomic<int> act[NT]; std::atomic<int> dact[8]; std::atomic<int> sact[kPads];
     // visuales (ui/nevera.html): copia del máster y golpes, solo mientras hay una pantalla de visuales conectada.
@@ -2834,10 +2835,21 @@ struct Control {
             }
             // vigilante: si el audio deja de llamar más de 1 s, se intenta reabrir
             if (now - lastWd > std::chrono::milliseconds(500)) {
+                const double wdSec = lastWd.time_since_epoch().count() ? std::chrono::duration<double>(now - lastWd).count() : 0.5;
                 lastWd = now; if (++audioCheckN % 4 == 0) { if (onAudioCheck) onAudioCheck(); if (onNetCheck) onNetCheck(); }
                 if (gReopen.exchange(false) && onReopen) { std::printf("Reabro el audio (aviso de cambio de wifi).\n"); std::fflush(stdout); onReopen(); } const uint64_t c = au.calls.load();
                 const unsigned xr = au.xruns.load(); if (xr != lastXr) { std::printf("Aviso: %u cortes de audio (el procesador no llegó a tiempo)\n", xr - lastXr); std::fflush(stdout); lastXr = xr; }
-                if (c != lastCalls) { lastCalls = c; stallSince = now; if (audioStalled) { audioStalled = false; std::printf("Audio de vuelta.\n"); } }
+                // desbocado: si la interfaz desaparece del USB (un tirón al sacar los cascos, un cable), la librería de audio
+                // sigue llamando miles de veces por segundo con error en vez de pararse; el vigilante de «parado» no lo ve.
+                // Más de 6 veces el ritmo normal = se ha ido: se reabre (y si aún no ha vuelto, entra el plan de siempre)
+                const double expect = wdSec * au.sr / std::max(32u, au.blkFrames.load());
+                if (watchAudio && lastCalls != 0 && c - lastCalls > 6.0 * expect + 50.0 && now - stallSince > std::chrono::milliseconds(900)) {   // (la primera vuelta no cuenta)
+                    lastCalls = au.calls.load(); stallSince = now; audioStalled = true;
+                    std::printf("Aviso: la interfaz se ha desconectado (el audio se ha desbocado); intento reabrirla.\n"); std::fflush(stdout);
+                    if (onStall) onStall();
+                    lastCalls = au.calls.load();
+                }
+                else if (c != lastCalls) { lastCalls = c; stallSince = now; if (audioStalled) { audioStalled = false; std::printf("Audio de vuelta.\n"); } }
                 else if (watchAudio && now - stallSince > std::chrono::seconds(1) && !audioStalled) { audioStalled = true; std::printf("Aviso: el audio se ha parado; intento reabrirlo.\n"); if (onStall) onStall(); stallSince = now; }
                 else if (watchAudio && audioStalled && now - stallSince > std::chrono::seconds(3)) { if (onStall) onStall(); stallSince = now; }
             }
@@ -3509,6 +3521,7 @@ int main(int argc, char** argv) {
                               : audio->openStream(&out, nullptr, RTAUDIO_FLOAT32, rate, &frames, cb, au.get(), &opts) == RTAUDIO_NO_ERROR;
         }
         if (!ok) { if (!quiet) std::printf("No se pudo abrir el audio: %s\n", audio->getErrorText().c_str()); return false; }
+        au->blkFrames = std::max(32u, frames);
         if (audio->startStream() != RTAUDIO_NO_ERROR) { if (!quiet) std::printf("No se pudo arrancar el audio: %s\n", audio->getErrorText().c_str()); return false; }
         std::printf("Audio: %s  (salidas %d-%d%s, %u Hz, buffer %u = %.1f ms)\n", outName.c_str(), firstOut + 2 * au->mainPair.load(), firstOut + 2 * au->mainPair.load() + 1,
                     au->outCh >= 4 ? (" y " + std::to_string(au->outCh - 2) + " más para pre-escucha y salidas directas").c_str() : "", rate, frames, 1000.0 * frames / rate);

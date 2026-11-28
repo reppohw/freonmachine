@@ -197,6 +197,8 @@ Hecho (falta probarlo en la Pi con el proyector):
 - [ ] Seguir desde la v45.
 - [x] Scarlett (28-11-2026): su mezclador interno («Direct Monitor») mandaba las entradas 1-2 al 84 % a las salidas, y los auriculares salían de esa misma mezcla (la pre-escucha de la Freon no llegaba). Ahora cada salida va directa de la Freon (PCM 1-4 → salidas 1-4), y la Freon lo fija cada vez que abre la tarjeta (`scarlettDirect`, solo en Linux).
 - [x] Comprobado con los cascos: la pre-escucha llega por las salidas 3-4.
+- [x] Audio desbocado (28-11-2026): si la interfaz desaparece del USB un instante (pasó al sacar los cascos de la Scarlett), RtAudio sigue llamando miles de veces por segundo con error y el vigilante de «parado» no lo veía: la Freon se quedaba muda y al 350 % de CPU hasta reiniciarla. Ahora, más de 6 veces el ritmo normal de llamadas = se ha ido, y la reabre (si aún no ha vuelto, el plan de siempre).
+- [ ] Causa de la desconexión de la Scarlett al sacar los cascos: probar sujetándola (¿falso contacto del USB-C?), otro cable, otro puerto (azul, sin compartir bus con la MC-24).
 - [x] Cascos (28-11-2026): si ningún canal está en cue, por los cascos suena el máster (al nivel de la pre-escucha); al pulsar o soltar un cue, fundido de 30 ms.
 - [ ] Reducir el glitch horizontal.
 - [ ] Probar la v38 con música en la tele y ajustar cuánto salen las escenas, los golpes, los cortes y los destellos.
