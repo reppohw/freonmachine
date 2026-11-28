@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
-<title>FUGA DE FREÓN · LA NEVERA v48 · FREON MACHINE</title>
+<title>FUGA DE FREÓN · LA NEVERA v49 · FREON MACHINE</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   :root { --fg:#e6e6e6; --bg:#000; --fs:4.1vw; }
@@ -2164,9 +2164,16 @@ const POW14 = Float32Array.from({ length: 1024 }, (_, i) => Math.pow(i / 1023, 1
 const FONT = 'Menlo, "SF Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace';
 
 function sampleWord(i) {
+  // el texto que dice la voz, no el nombre del archivo: «voz-que-es-el-freon-eddy.wav» → «¿QUÉ ES EL FREÓN?»
+  // (los archivos de voz llevan «voz-» delante y quién habla detrás)
   const f = String(FL.ST['samp.p' + i + '.file'] || '');
-  let t = f.replace(/\.(wav|aif+|flac|mp3)$/i, '').replace(/^\d+[-_ .]*/, '').replace(/[-_ .]*\d+$/, '').replace(/[_-]+/g, ' ').trim().toUpperCase();
-  if (!t) t = ES() ? 'FUGA DE FREÓN' : 'FUGA DE FREÓN';
+  let w = f.replace(/\.(wav|aif+|flac|mp3)$/i, '').replace(/^\d+[-_ .]*/, '').replace(/[-_ .]*\d+$/, '').split(/[-_ ]+/).filter(Boolean);
+  if (w[0] && w[0].toLowerCase() === 'voz') { w.shift(); if (w.length > 1) w.pop(); }   // fuera «voz» y la persona
+  const ACC = { freon: 'FREÓN', que: 'QUÉ', como: 'CÓMO', donde: 'DÓNDE', quien: 'QUIÉN', aqui: 'AQUÍ', mas: 'MÁS', ahi: 'AHÍ' };
+  w = w.map(x => ACC[x.toLowerCase()] || x.toUpperCase());
+  let t = w.join(' ');
+  if (/^(QUÉ|CÓMO|DÓNDE|QUIÉN) /.test(t)) t = '¿' + t + '?';   // preguntas
+  if (!t) t = 'FUGA DE FREÓN';
   if (t.length > 26) t = t.slice(0, 26);
   const R = AS.rows, C = AS.cols; (AS.words || (AS.words = [])).push({ txt: t, x: C * (0.42 + Math.random() * 0.16), y: R * (0.22 + Math.random() * 0.56), h: R * (0.16 + Math.random() * 0.12), t: now, rot: (Math.random() - 0.5) * 0.12 });
   if (AS.words.length > 6) AS.words.shift();
