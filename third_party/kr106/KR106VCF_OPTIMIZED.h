@@ -243,6 +243,9 @@ struct VCF
 
       float k = mJ106Res ? ResK_J106(res) : ResK_J6(res);
       if (!mJ106Res) k = SoftClipK(k);
+      // Freon Machine: con la reso a tope (k ~4,9) y el corte alto, el filtro se volvía caótico (ruido de banda ancha en vez
+      // del silbido del Juno-6). Por debajo de 4,6 sigue autooscilando limpio y el caos desaparece.
+      k = std::min(k, 4.6f);
 
       // ---- Anti-aliasing at 1× OS ----
       // At 1× there is no decimator after the VCF — the filter output

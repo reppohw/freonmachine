@@ -43,7 +43,7 @@ public:
     JunoSynth() : k_(std::make_unique<::KR106DSP<float>>(JUNO_VOICES)) {}
 
     void prepare(float sr) {
-        auto& k = *k_; idleMax_ = static_cast<int>(sr * 0.5f);
+        auto& k = *k_; idleMax_ = static_cast<int>(sr * 0.5f); sr_ = sr;
         // Juno-6: mismo arreglo que hace el plugin al pasar a J60, y luego el modelo J6
         k.SetParam(kAdsrMode, 0);
         k.mSynthModel = kr106::kJ6;
@@ -75,8 +75,20 @@ public:
         bool busy = false; for (int v = 0; v < JUNO_VOICES; ++v) busy |= k_->GetVoice(v)->GetBusy();
         idle_ = busy ? 0 : std::min(idle_ + n, idleMax_);
         if (idle_ >= idleMax_) { std::fill(L, L + n, 0.0f); std::fill(R, R + n, 0.0f); return; }
-        float* outs[2] = {L, R};
-        k_->ProcessBlock(nullptr, outs, 2, n);
+        // corte y reso deslizándose (~15 ms) en trozos de 32 muestras: como el deslizador de un Juno, sin escalones
+        // (los controles llegan en pasos de 0,01: con la reso alta, cada paso era un salto de tono que sonaba a escalera)
+        for (int o = 0; o < n; o += 32) {
+            const int m = std::min(32, n - o);
+            const float a = 1.0f - std::exp(-static_cast<float>(m) / (0.015f * sr_));
+            const float c0 = smCut_, r0 = smRes_;
+            smCut_ += (p.cutoff - smCut_) * a; smRes_ += (p.res - smRes_) * a;
+            if (std::fabs(p.cutoff - smCut_) < 1e-4f) smCut_ = p.cutoff;
+            if (std::fabs(p.res - smRes_) < 1e-4f) smRes_ = p.res;
+            if (smCut_ != c0) k_->SetParam(kVcfFreq, smCut_);
+            if (smRes_ != r0) k_->SetParam(kVcfRes, smRes_);
+            float* outs[2] = {L + o, R + o};
+            k_->ProcessBlock(nullptr, outs, 2, m);
+        }
         for (int i = 0; i < n; ++i) { L[i] *= kGain; R[i] *= kGain; }
     }
 
@@ -95,7 +107,8 @@ private:
         auto& k = *k_;
         auto f = [&](float JunoParams::* m, int idx) { if (dirty_ || last_.*m != p.*m) k.SetParam(idx, p.*m); };
         f(&JunoParams::lfoRate, kLfoRate); f(&JunoParams::lfoDelay, kLfoDelay); f(&JunoParams::dcoLfo, kDcoLfo); f(&JunoParams::pwm, kDcoPwm);
-        f(&JunoParams::sub, kDcoSub); f(&JunoParams::noise, kDcoNoise); f(&JunoParams::cutoff, kVcfFreq); f(&JunoParams::res, kVcfRes);
+        f(&JunoParams::sub, kDcoSub); f(&JunoParams::noise, kDcoNoise);
+        if (dirty_) { smCut_ = p.cutoff; smRes_ = p.res; k.SetParam(kVcfFreq, smCut_); k.SetParam(kVcfRes, smRes_); }   // corte y reso: se deslizan en render()
         f(&JunoParams::env, kVcfEnv); f(&JunoParams::vcfLfo, kVcfLfo); f(&JunoParams::kbd, kVcfKbd);
         f(&JunoParams::A, kEnvA); f(&JunoParams::D, kEnvD); f(&JunoParams::S, kEnvS); f(&JunoParams::R, kEnvR);
         if (dirty_ || last_.hpf != p.hpf) k.mHPF.SetContinuousJ6(p.hpf);
@@ -123,6 +136,7 @@ private:
     std::unique_ptr<::KR106DSP<float>> k_;
     float base_[JUNO_VOICES][4] = {};
     JunoParams last_; bool dirty_ = true; int idle_ = 0, idleMax_ = 24000;
+    float sr_ = 48000.0f, smCut_ = 0.55f, smRes_ = 0.15f;   // corte y reso deslizándose
 };
 
 }  // namespace gb
