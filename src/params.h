@@ -194,11 +194,11 @@ inline const std::vector<Preset>& factoryPresets(int e) {
             {"15 ELECTRO SITAR", {{0, 0}, {1, 1}, {2, 1}, {3, 1}, {4, -2.741f}, {5, 0.6991f}, {6, 1}, {7, 725.6f}, {8, 0.6176f}, {9, -0.2251f}, {10, 0.7609f}, {11, 0.1915f}, {12, 1}, {13, 0.001f}, {14, 0.3511f}, {15, 0}, {16, 0.2829f}, {17, 0.001f}, {18, 0.4714f}, {19, 0}, {20, 0.4175f}, {21, 0.0485f}, {22, 0.2f}, {23, 4}, {24, 3}, {25, 0.3795f}, {26, 0}, {32, 1}, {33, 0}}},
         },
     };
-    // Igualación medida con --niveles (objetivo −22 dB, ponderación K): el Volume de cada preset sube o baja lo que le falta.
-    // Volume actúa al cuadrado. No pasa de 1, así que los sonidos muy cortos pueden quedar algo por debajo.
-    const auto& kVolIdx = kEngVol;
-    static const float kPreDb[E_COUNT][8] = {{-10.3f, 0.7f, -0.7f, 8, 8, -9.2f}, {-1.4f, 9, -2.1f, -2.4f, 7.1f, 3, -5.3f, 1.3f}, {3.0f, -0.6f, 6.7f, -0.5f, -0.3f}, {}, {},
-                                             {1.5f, -2.2f, 0, 4.5f, -2.6f}, {1.4f, 1.1f, -2.5f, -1.4f}, {8.6f, -2, -1.9f, 2.3f, 0}, {1.2f, 8.2f, 0, 7.4f, 0, 17.2f, 6.7f, 7.3f}};   // Phatty: igualados a GRINDMYBASS (su Volume llega a 2, +6 dB de margen)
+    // Igualación medida con --niveles (objetivo −29 dB, ponderación K; 28-11-2026): el Volume de cada preset sube o baja lo que le
+    // falta. El Volume actúa al cuadrado; el Level del Game Boy, lineal. Junto con trim() (ganancia por motor), todos suenan igual.
+    static const int kVolIdx[E_COUNT] = {21, 7, 28, 7, 15, 21, 20, 11, 28};   // como kEngVol, y el Game Boy por su Level
+    static const float kLaw[E_COUNT] = {40, 40, 40, 40, 20, 40, 40, 40, 40};
+    static const float kPreDb[E_COUNT][8] = {{-14.0f, -3.1f, -4.8f, 12.7f, 15.1f, -15.7f}, {-6.2f, 19.8f, -7.1f, -6.9f, 3.5f, -1.6f, -9.7f, -3.1f}, {1.2f, -2.4f, 11.2f, -2.3f, -2.2f}, {0.0f, 0.0f}, {-1.4f, -4.6f, 2.9f, 3.1f}, {1.5f, -2.1f, 0.0f, 4.6f, -2.6f}, {1.3f, 1.1f, -2.6f, -1.4f}, {16.8f, -5.6f, -5.5f, -1.2f, -3.5f}, {0.0f, 7.1f, -1.2f, 6.3f, -1.1f, 20.6f, 5.6f, 6.2f}};   // Phatty: igualados a GRINDMYBASS (su Volume llega a 2, +6 dB de margen)
     static const std::vector<std::vector<Preset>> T = [] {
         std::vector<std::vector<Preset>> r(P, P + E_COUNT);
         for (int en = 0; en < E_COUNT; ++en) {
@@ -206,7 +206,7 @@ inline const std::vector<Preset>& factoryPresets(int e) {
             for (size_t s = 0; s < r[static_cast<size_t>(en)].size() && s < 8; ++s) {
                 Preset& pr = r[static_cast<size_t>(en)][s]; if (!pr.name[0] || kPreDb[en][s] == 0) continue;
                 float* val = nullptr; for (auto& kv : pr.v) if (kv.first == vi) val = &kv.second;
-                const float cur = val ? *val : kEng[en].p[vi].def, nv = std::clamp(cur * std::pow(10.0f, kPreDb[en][s] / 40.0f), 0.05f, kEng[en].p[vi].max);
+                const float cur = val ? *val : kEng[en].p[vi].def, nv = std::clamp(cur * std::pow(10.0f, kPreDb[en][s] / kLaw[en]), 0.05f, kEng[en].p[vi].max);
                 if (val) *val = nv; else pr.v.push_back({vi, nv});
             }
         }
@@ -260,7 +260,7 @@ struct MeloEngines {
         allOff(); prev_ = cur; prevG_ = 1.0f; prevN_ = static_cast<int>(sr_ * 4.0f); prevQ_ = 0; cur = e;
     }
     // ajuste de nivel por motor (medido): todos suenan parecido al cambiar de uno a otro con los mismos ajustes
-    static float trim(int e) { static const float kDb[E_COUNT] = {-1.9f, -0.6f, -11.7f, -8.1f, -3.8f, -4.2f, -6.6f, -13.6f, -17.9f}; return std::exp2(kDb[std::clamp(e, 0, E_COUNT - 1)] / 6.0206f); }
+    static float trim(int e) { static const float kDb[E_COUNT] = {8.9f, -3.8f, -9.6f, -8.1f, -3.4f, -4.1f, -6.4f, -9.9f, -16.3f}; return std::exp2(kDb[std::clamp(e, 0, E_COUNT - 1)] / 6.0206f); }
     void render(float* L, float* R, float* mono, int n) {
         renderEng(cur, L, R, mono, n);
         { const float g = trim(cur); for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; } }

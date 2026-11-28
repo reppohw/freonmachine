@@ -1092,7 +1092,7 @@ struct Control {
         }
         for (int i = 0; i < MP_COUNT; ++i) st[std::string("m.") + kMP[i]] = kMpDef[i];
     }
-    static constexpr float kStateVer = 16;
+    static constexpr float kStateVer = 17;
     static std::string presetKey(int e, int s) { return std::string("pre.") + kEng[e].key + "." + std::to_string(s) + "."; }
     static std::vector<int> engIdx(int e) { std::vector<int> v; for (int i = 0; i < kEng[e].np; ++i) v.push_back(i); for (int i = 0; i < kEng[e].nb; ++i) v.push_back(kBtn0 + i); return v; }
     static bool isEngParam(const std::string& k) {
@@ -1253,6 +1253,21 @@ struct Control {
         if (ver > 0 && ver < 16) {   // la mezcla rehecha (Gain de batería y sintes, clap más alto) pasa también por dentro
             for (int c = 0; c < 7; ++c) st["c" + std::to_string(c) + ".trim"] = 0;
             st["d.l2.level"] = 0.75f;
+        }
+        if (ver > 0 && ver < 17) {   // 28-11-2026: todos los presets igualados a −29 dB. Cada motor cambió su ganancia (trim() en
+            // params.h): el trim del canal de cada pista baja lo mismo, así lo tuyo suena exactamente igual (el trim va antes de todo
+            // lo no lineal). Los presets de fábrica guardados, a sus valores nuevos; los tuyos no se tocan.
+            static const float kD17[E_COUNT] = {10.8f, -3.2f, 2.1f, 0.0f, 0.4f, 0.1f, 0.2f, 3.7f, 1.6f};
+            for (int t = 2; t <= NT; ++t) {
+                const int e = std::clamp(static_cast<int>(std::lround(st["t" + std::to_string(t) + ".eng"])), 0, E_COUNT - 1);
+                const std::string ch = "c" + std::to_string(CH_T0 + t - 2) + ".trim";
+                auto fix = [&](const std::string& k) { auto it = st.find(k); if (it != st.end()) it->second = std::clamp(it->second - kD17[e], -24.0f, 24.0f); };
+                fix(ch); for (int n = 0; n < 8; ++n) fix("ms." + std::to_string(n) + "." + ch);
+            }
+            for (int e = 0; e < E_COUNT; ++e) for (int sl = 0; sl < 8; ++sl) {
+                const std::string P = presetKey(e, sl); if (st[P + "user"] >= 0.5f) continue;
+                for (int i : engIdx(e)) { const auto d = defs.find(P + std::to_string(i)); if (d != defs.end()) st[P + std::to_string(i)] = d->second; }
+            }
         }
         if (ver < 12) for (int f = 0; f < NSEND; ++f) {   // envíos con knobs nuevos: valores de partida
             const std::string F = "fx" + std::to_string(f) + "."; const int t = std::clamp(static_cast<int>(st[F + "type"]), 0, FX_COUNT - 1);
