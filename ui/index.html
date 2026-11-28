@@ -842,7 +842,7 @@ function buildMix() {
   const a = el("div", { class: "sk" });
   kn(a, "m.lim", "Limiter", -12, 0, 0.5, (v) => v.toFixed(1) + " dB", -3, "sm"); kn(a, "m.cueLvl", "Cue level", 0, 1.2, 0.01, PCT, 0.8, "sm");
   const fd = vfader("m.vol", "Master volume"); mixUI.grRead = el("span", { class: "limread" });
-  const cueSel = SPEC.outs >= 4 ? el("span", { class: "hint" }, "Cue: outputs 3-4") : selK("m.cueMode", [[0, "Cue: L master / R cue"], [2, "Cue: replaces output"]], "Where the cue plays");
+  const cueSel = SPEC.outs >= 4 ? el("span", { class: "hint", title: "With nothing in cue, the headphones play the master" }, "Cue: outputs 3-4 (master when nothing is cued)") : selK("m.cueMode", [[0, "Cue: L master / R cue"], [2, "Cue: replaces output"]], "Where the cue plays");
   uM.append(el("div", { class: "strip master" }, el("div", { class: "sname" }, el("span", {}, "Output"), el("b", {}, "Master")), a, mixUI.grRead, cueSel, el("div", { class: "frow" }, meterEl(), fd.f), fd.read,
     el("div", { class: "tms", style: "visibility:hidden", "aria-hidden": "true" }, el("button", { class: "ms m", tabindex: "-1" }, "M")), el("div", { class: "sfoot" }, "Master")));   // hueco de M/S/C: el fader queda a la altura de los demás
   buildSnaps(); buildFx(); buildMaster(); buildTempo();

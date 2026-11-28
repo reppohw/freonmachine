@@ -253,6 +253,7 @@ struct Audio {
     float lanes[8][BLK], tmpL[BLK], tmpR[BLK], mono[BLK];
     BusComp gcomp[NGRP]; float gCrushP[NGRP] = {};   // Crush de cada grupo: compresión en paralelo de lo que entra en él
     float busL[NBUS][BLK], busR[NBUS][BLK], sendL[NSEND][BLK], sendR[NSEND][BLK], cueL[BLK], cueR[BLK];
+    float cueBlend = 0.0f;   // cascos: 0 = el máster (nadie en cue), 1 = la pre-escucha; fundido corto entre los dos
     // reloj
     double pos = 0; long ticks = 0; long sinceTick = 1 << 30; bool running = false, extStop = false; float bpm = 120;   // extStop: el Oxi mandó Stop (y ya no manda reloj)
     std::atomic<float> clkBpm{0};
@@ -680,8 +681,13 @@ struct Audio {
         const int np = std::max(1, oc / 2), mpair = std::clamp(mainPair.load(std::memory_order_relaxed), 0, np - 1), cq = cuePair.load(std::memory_order_relaxed);
         int cpair = cq == -2 ? (mpair == 0 ? 1 : -1) : cq;
         if (cpair >= np || cpair == mpair || (cpair >= 1 && cpair <= NDIR && pairUsed[cpair])) cpair = -1;
+        // con salida de cascos propia: si nadie está en cue, por los cascos suena el máster (al nivel de la pre-escucha);
+        // al pulsar o soltar un cue, fundido de 30 ms para que no haga clic
+        const float cbT = anyCue ? 1.0f : 0.0f, cbStep = 1.0f / (0.03f * static_cast<float>(sr));
         for (int i = 0; i < k; ++i) {
-            const float a = oc1(cueL[i] * cl), b = oc1(cueR[i] * cl); cpk = std::max(cpk, std::max(std::fabs(a), std::fabs(b)));
+            if (cueBlend != cbT) cueBlend = cbT > cueBlend ? std::min(cbT, cueBlend + cbStep) : std::max(cbT, cueBlend - cbStep);
+            const float cb = cpair >= 0 ? cueBlend : 1.0f;
+            const float a = oc1((cueL[i] * cb + L[i] * (1.0f - cb)) * cl), b = oc1((cueR[i] * cb + R[i] * (1.0f - cb)) * cl); cpk = std::max(cpk, std::max(std::fabs(a), std::fabs(b)));
             float* o = out + static_cast<size_t>(i) * oc;
             for (int q = 0; q < oc; ++q) o[q] = 0;
             if (oc < 2) { o[0] = L[i]; continue; }
