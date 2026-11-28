@@ -2808,7 +2808,7 @@ struct Control {
         ledInit = true;
     }
     int audioCheckN = 0; bool audioStalled = false, watchAudio = false; std::function<void()> onStall, onAudioCheck, onReopen, onNetCheck;   // onAudioCheck: cada 2 s (¿ha aparecido la interfaz elegida?)
-    std::chrono::steady_clock::time_point lastFb{}, lastWd{}, stallSince = std::chrono::steady_clock::now(); uint64_t lastCalls = 0;
+    std::chrono::steady_clock::time_point lastFb{}, lastWd{}, lastRunaway{}, stallSince = std::chrono::steady_clock::now(); uint64_t lastCalls = 0;
     void run(std::atomic<bool>& quit) {
         srv.onMessage = [this](int c, const std::string& m) { onMessage(c, m); };
         auto last = std::chrono::steady_clock::now();
@@ -2843,10 +2843,13 @@ struct Control {
                 // sigue llamando miles de veces por segundo con error en vez de pararse; el vigilante de «parado» no lo ve.
                 // Más de 6 veces el ritmo normal = se ha ido: se reabre (y si aún no ha vuelto, entra el plan de siempre)
                 const double expect = wdSec * au.sr / std::max(32u, au.blkFrames.load());
-                if (watchAudio && lastCalls != 0 && c - lastCalls > 6.0 * expect + 50.0 && now - stallSince > std::chrono::milliseconds(900)) {   // (la primera vuelta no cuenta)
-                    lastCalls = au.calls.load(); stallSince = now; audioStalled = true;
-                    std::printf("Aviso: la interfaz se ha desconectado (el audio se ha desbocado); intento reabrirla.\n"); std::fflush(stdout);
-                    if (onStall) onStall();
+                const bool runaway = watchAudio && lastCalls != 0 && c - lastCalls > 6.0 * expect + 50.0;   // (la primera vuelta no cuenta)
+                if (runaway) {
+                    if (now - lastRunaway > std::chrono::seconds(2)) {   // un intento cada 2 s como mucho
+                        lastRunaway = now; stallSince = now; audioStalled = true;
+                        std::printf("Aviso: la interfaz se ha desconectado (el audio se ha desbocado); intento reabrirla.\n"); std::fflush(stdout);
+                        if (onStall) onStall();
+                    }
                     lastCalls = au.calls.load();
                 }
                 else if (c != lastCalls) { lastCalls = c; stallSince = now; if (audioStalled) { audioStalled = false; std::printf("Audio de vuelta.\n"); } }
