@@ -650,8 +650,8 @@ struct Audio {
         mdj.process(L, R, k);
         // LPF y HPF: cantidad 0 = sin efecto; al subir, el LPF cierra (hasta ~30 Hz) y el HPF abre hacia arriba (hasta ~20 kHz).
         // Resonancia suave fija (la del filtro DJ puede estar muy alta y aquí chillaría)
-        mlpf.f = -std::clamp(mp[MP_LPF], 0.0f, 1.0f); mlpf.res = 1.0f; mlpf.process(L, R, k);
-        mhpf.f = std::clamp(mp[MP_HPF], 0.0f, 1.0f); mhpf.res = 1.0f; mhpf.process(L, R, k);
+        mlpf.f = -std::clamp(mp[MP_LPF], 0.0f, 1.0f); mlpf.res = mp[MP_RES]; mlpf.process(L, R, k);   // LPF y HPF: con la reso del filtro del máster (antes, fija y baja)
+        mhpf.f = std::clamp(mp[MP_HPF], 0.0f, 1.0f); mhpf.res = mp[MP_RES]; mhpf.process(L, R, k);
         mfx.process(L, R, k, bpm, pos);
         // avería: un valor imposible o desmesurado (más de +36 dB) deja el bloque en silencio y reinicia los efectos, nunca ruido
         { float acc = 0, top = 0; for (int i = 0; i < k; ++i) { acc += L[i] + R[i]; top = std::max(top, std::max(std::fabs(L[i]), std::fabs(R[i]))); }
