@@ -2854,7 +2854,7 @@ struct Control {
                 }
                 else if (c != lastCalls) { lastCalls = c; stallSince = now; if (audioStalled) { audioStalled = false; std::printf("Audio de vuelta.\n"); } }
                 else if (watchAudio && now - stallSince > std::chrono::seconds(1) && !audioStalled) { audioStalled = true; std::printf("Aviso: el audio se ha parado; intento reabrirlo.\n"); if (onStall) onStall(); stallSince = now; }
-                else if (watchAudio && audioStalled && now - stallSince > std::chrono::seconds(3)) { if (onStall) onStall(); stallSince = now; }
+                else if (watchAudio && audioStalled && now - stallSince > std::chrono::milliseconds(450)) { if (onStall) onStall(); stallSince = now; }   // sin audio: se reintenta cada medio segundo (la interfaz vuelve en ~2 s)
             }
             if (now - last > std::chrono::milliseconds(60)) {
                 const float dt = std::chrono::duration<float>(now - last).count();
@@ -3634,11 +3634,12 @@ int main(int argc, char** argv) {
 #endif
         };
         ctl.onReopen = [&]() { if (ctl.watchAudio && !openAudio(true)) std::printf("No pude reabrir el audio; lo intenta el vigilante.\n"); };
-        ctl.onStall = [&, fails = 0]() mutable {
-            if (openAudio(true)) { fails = 0; return; }
-            std::printf("Aún sin audio; lo vuelvo a intentar.\n");
-            if (++fails < 3 || (forceDefault && autoOut.empty())) return;
-            fails = 0; autoOut.clear(); forceDefault = true; audioNote = "default";
+        ctl.onStall = [&, since = std::chrono::steady_clock::time_point{}, tries = 0]() mutable {
+            if (openAudio(true)) { since = {}; tries = 0; return; }
+            const auto t = std::chrono::steady_clock::now(); if (since.time_since_epoch().count() == 0) since = t;
+            if (++tries % 4 == 1) std::printf("Aún sin audio; lo vuelvo a intentar.\n");   // (se reintenta cada medio segundo: no se repite el aviso cada vez)
+            if (t - since < std::chrono::seconds(8) || (forceDefault && autoOut.empty())) return;   // 8 s sin volver: entonces sí, a la salida de la Pi
+            since = {}; tries = 0; autoOut.clear(); forceDefault = true; audioNote = "default";
             std::printf("La interfaz no vuelve: paso a la salida de la Pi hasta que reaparezca.\n");
             if (!openAudio(true)) { audioNote = "none"; ctl.watchAudio = false; startFake(); }
         };
