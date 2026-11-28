@@ -3315,6 +3315,25 @@ std::string piThrottled() {
 #endif
     return "-";
 }
+// Scarlett (3.ª gen.) en Linux: cada salida, directa de la Freon (PCM 1 → salida 1 … PCM 4 → salida 4), sin la mezcla interna.
+// Si no, su mezclador (el «Direct Monitor» de Focusrite Control) manda las entradas a los altavoces aunque el canal esté
+// en mute, y la pre-escucha no llega a los auriculares. Se fija cada vez que se abre la tarjeta (también al reconectarla).
+void scarlettDirect(const std::string& devName) {
+#ifdef __linux__
+    if (lower(devName).find("scarlett") == std::string::npos) return;
+    std::ifstream cards("/proc/asound/cards"); std::string l; int card = -1;
+    while (std::getline(cards, l)) if (l.find("]: USB-Audio - ") != std::string::npos && lower(l).find("scarlett") != std::string::npos) { card = std::atoi(l.c_str()); break; }
+    if (card < 0) return;
+    int okN = 0;
+    for (int k = 1; k <= 4; k++) {   // en una 2i2 no existen las salidas 3-4: amixer falla sin más
+        const std::string cmd = "amixer -q -c " + std::to_string(card) + " sset 'Analogue Output 0" + std::to_string(k) + "' 'PCM " + std::to_string(k) + "' >/dev/null 2>&1";
+        if (std::system(cmd.c_str()) == 0) okN++;
+    }
+    if (okN > 0) std::printf("Scarlett: salidas 1-%d directas de la Freon (sin la mezcla interna: las entradas solo suenan a través de la Freon)\n", okN);
+#else
+    (void)devName;
+#endif
+}
 // ¿Es una interfaz USB 1.1 (full speed)? En la Pi 3, con entradas y salidas a la vez suenan «crusheadas»: se abre solo la salida
 bool usbFullSpeed(const std::string& devName) {
 #ifdef __linux__
@@ -3488,6 +3507,7 @@ int main(int argc, char** argv) {
         std::printf("Audio: %s  (salidas %d-%d%s, %u Hz, buffer %u = %.1f ms)\n", outName.c_str(), firstOut + 2 * au->mainPair.load(), firstOut + 2 * au->mainPair.load() + 1,
                     au->outCh >= 4 ? (" y " + std::to_string(au->outCh - 2) + " más para pre-escucha y salidas directas").c_str() : "", rate, frames, 1000.0 * frames / rate);
         if (au->inCh > 0) std::printf("Entradas: %d de %s\n", au->inCh, inName.c_str()); else if (!quiet) std::printf("Entradas: ninguna (elige una con --entrada N o --entrada nombre; mira --list)\n");
+        scarlettDirect(outName);   // ruteo directo en la tarjeta (ver la función)
         return true;
     };
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal); std::signal(SIGUSR1, onReopenSignal);

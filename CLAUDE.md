@@ -22,7 +22,7 @@ Freon Machine tiene que ser **eficiente y muy estable**. Esto pesa más que cual
   - SSH con la clave `~/.ssh/freon_pi`: `ssh -i ~/.ssh/freon_pi -o IdentitiesOnly=yes -o HostKeyAlias=192.168.1.137 fugadefreon@<ip>`.
   - Web en `http://<ip>:8080`.
   - Servicio `freon-machine` (systemd): se reinicia solo al matar el proceso (`pkill -x freon-machine`).
-- **Interfaz:** Focusrite **Scarlett 4i4** (3.ª gen.) desde el 23-11-2026. Máster en salidas 1-2, pre-escucha en 3-4, Input 1-4 = entradas 1-4, buffer 256 (5,3 ms). Los ajustes de sistema están en `freon-sistema.txt` de la Pi y se cambian desde System en la web.
+- **Interfaz:** Focusrite **Scarlett 4i4** (3.ª gen.) desde el 23-11-2026. Máster en salidas 1-2, pre-escucha en 3-4, Input 1-4 = entradas 1-4, buffer 256 (5,3 ms). Su mezclador interno queda puenteado: al abrir la tarjeta, la Freon pone cada salida directa de su PCM (`scarlettDirect`), así las entradas solo suenan a través de la Freon. Los ajustes de sistema están en `freon-sistema.txt` de la Pi y se cambian desde System en la web.
 - **MIDI:** Oxi One (secuenciador), LPD8 mk2 (sampler, breaks, granular, máster) y Nakedboards MC-24. La Launch Control XL 3 y la BCR32 son ideas, aún sin comprar.
 - El retraso de salida es buffer × bloques (ajuste «Safety blocks» en System).
 
