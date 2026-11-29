@@ -991,6 +991,13 @@ struct Control {
         // nombres de archivo: sin carpetas ni «..» (solo se leen archivos de samples/ y breaks/)
         if ((k.size() > 5 && k.compare(k.size() - 5, 5, ".file") == 0) || k == "brk.name")
             if (v.find('/') != std::string::npos || v.find('\\') != std::string::npos || v.find("..") != std::string::npos || v.size() > 200) return;
+        if (k.rfind("pre.", 0) == 0 && k.size() > 5 && k.compare(k.size() - 5, 5, ".name") == 0) {   // nombre de preset: una línea, como mucho 24 letras
+            std::string n; for (char c : v) if (static_cast<unsigned char>(c) >= 32) n += c;
+            while (!n.empty() && n.back() == ' ') n.pop_back();
+            n.erase(0, n.find_first_not_of(' ') == std::string::npos ? n.size() : n.find_first_not_of(' '));
+            size_t cut = 0, chars = 0; while (cut < n.size() && chars < 24) { cut++; while (cut < n.size() && (static_cast<unsigned char>(n[cut]) & 0xC0) == 0x80) cut++; chars++; }   // sin partir letras con tilde
+            ss[k] = n.substr(0, cut); dirty = true; dirtyAt = std::chrono::steady_clock::now(); srv.broadcast("sset " + k + " " + ss[k], from); return;
+        }
         ss[k] = v; dirty = true; dirtyAt = std::chrono::steady_clock::now();
         if (trec.recording.load() && k.rfind("midi.", 0) != 0) trec.cmdLog(au.absFrame.load(), "s " + k + " " + v);   // live.freon: archivos de samples y breaks
         if (k == "brk.name") assignBreak(true);
@@ -1045,7 +1052,7 @@ struct Control {
             for (int s = 0; s < 8; ++s) {
                 const std::string P = presetKey(e, s);
                 const bool on = s < static_cast<int>(fp.size()) && fp[static_cast<size_t>(s)].name[0];
-                st[P + "on"] = on ? 1.0f : 0.0f; st[P + "user"] = 0;
+                st[P + "on"] = on ? 1.0f : 0.0f; st[P + "user"] = 0; ss[P + "name"] = "";   // nombre propio (vacío = el de fábrica o «User N»)
                 for (int i : engIdx(e)) st[P + std::to_string(i)] = i < kBtn0 ? kEng[e].p[i].def : (kEng[e].b[i - kBtn0].def ? 1.0f : 0.0f);
                 if (on) for (auto& [i, v] : fp[static_cast<size_t>(s)].v) st[P + std::to_string(i)] = v;
             }

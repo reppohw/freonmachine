@@ -451,7 +451,7 @@ const ui = { tab: "inst", kbTrack: 1, kbOct: 4, lastPre: {} };
 try { Object.assign(ui, JSON.parse(localStorage.getItem("gb-ui") || "{}")); } catch {}
 // lo que es del momento no se recuerda: si se aprende un combo o se elige un slot, lo dice el motor al conectar
 Object.assign(ui, { cbLearn: -1, cbPick: "", cbSaving: false, snapSaving: false });
-ui.saving = -1; ui.snapSaving = false; ui.lastPre = ui.lastPre || {};
+ui.saving = -1; ui.renaming = -1; ui.snapSaving = false; ui.lastPre = ui.lastPre || {};
 const saveUi = () => { try { localStorage.setItem("gb-ui", JSON.stringify(ui)); } catch {} };
 const P = [];
 const draws = new Map();
@@ -466,7 +466,7 @@ function scoped(name, fn) {
 }
 function onRemote(k) {
   (draws.get(k) || []).forEach(f => f());
-  if (/^t\d\.eng$|^d\.kit$|^sub\.src$|^sub\.mode$|^fx\d\.type$|^pre\.\w+\.\d\.user$/.test(k)) build();
+  if (/^t\d\.eng$|^d\.kit$|^sub\.src$|^sub\.mode$|^fx\d\.type$|^pre\.\w+\.\d\.(user|name)$/.test(k)) build();
   else if (k === "samp.sel" || /^samp\.p\d+\.file$|^brk\.name$/.test(k)) buildLive();
   else if (/^ms\.\d\.on$/.test(k)) buildSnaps();
 }
@@ -558,13 +558,22 @@ function buildInst() {
       if (drm) card.append(el("p", { class: "hint" }, "DRM (Vermona DRM1 MKIII emulation): each sound is a DRM channel with its own panel controls. Hi-hats have two notes, like the DRM: HI HAT 1 = its note closed, note + 2 open; HI HAT 2 = its note open, note + 2 closed. Velocity has no effect (the DRM's TRIG plays at 75 %)."));
     } else {
       const ei = ST[T + ".eng"], e = SPEC.engines[ei], ek = `${T}.${e.key}`;
-      const pre = el("div", { class: "presets" + (ui.saving === ti ? " saving" : "") });
+      const pre = el("div", { class: "presets" + (ui.saving === ti || ui.renaming === ti ? " saving" : "") });
       pre.append(el("span", { class: "label" }, "Presets"));
       for (let s = 0; s < 8; s++) {
         const PK = `pre.${e.key}.${s}.`, on = ST[PK + "on"] >= 0.5, user = ST[PK + "user"] >= 0.5;
-        const nm = user ? `User ${s + 1}` : (e.presets[s] || `${s + 1} · empty`);
+        const base = user ? `User ${s + 1}` : (e.presets[s] || `${s + 1} · empty`), nm = ST[PK + "name"] || base;
+        const setName = (n) => { n = (n || "").trim().slice(0, 24); sendRaw(`sset ${PK}name ${n}`); ST[PK + "name"] = n; };
         const b = keyBtn(nm, (on ? "" : "empty") + (ui.lastPre[ti] === `${ei}.${s}` ? " cur" : ""), () => {
-          if (ui.saving === ti) { sendRaw(`preset save ${ti} ${s}`); ui.saving = -1; ui.lastPre[ti] = `${ei}.${s}`; oled(ti, "Saved", `${e.name} · slot ${s + 1}`); setTimeout(build, 120); return; }
+          if (ui.saving === ti) {   // guardar: con nombre (vacío = «User N»)
+            const n = prompt(`Name for slot ${s + 1} (leave empty for "User ${s + 1}")`, ST[PK + "name"] || ""); if (n === null) return;
+            sendRaw(`preset save ${ti} ${s}`); setName(n); ui.saving = -1; ui.lastPre[ti] = `${ei}.${s}`; oled(ti, "Saved", `${e.name} · ${n.trim() || `User ${s + 1}`}`); setTimeout(build, 120); return;
+          }
+          if (ui.renaming === ti) {   // renombrar (vacío = vuelve al nombre de fábrica o «User N»)
+            if (!on) { oled(ti, `Slot ${s + 1} is empty`, "Nothing to rename"); return; }
+            const n = prompt(`New name for "${nm}" (leave empty for "${base}")`, ST[PK + "name"] || nm); if (n === null) return;
+            setName(n === base ? "" : n); ui.renaming = -1; oled(ti, "Renamed", n.trim() || base); build(); return;
+          }
           if (!on) { oled(ti, `Slot ${s + 1} is empty`, "Press Save, then this slot"); return; }
           sendRaw(`preset load ${ti} ${s}`); ui.lastPre[ti] = `${ei}.${s}`; oled(ti, "Preset", nm);
           pre.querySelectorAll(".cur").forEach(x => x.classList.remove("cur")); b.classList.add("cur");
@@ -572,8 +581,10 @@ function buildInst() {
         if (user) b.setAttribute("aria-pressed", "true");
         pre.append(b);
       }
-      const sv = keyBtn("Save", "save", () => { ui.saving = ui.saving === ti ? -1 : ti; build(); if (ui.saving === ti) oled(ti, "Save", "Choose the slot for the current sound"); });
+      const sv = keyBtn("Save", "save", () => { ui.saving = ui.saving === ti ? -1 : ti; ui.renaming = -1; build(); if (ui.saving === ti) oled(ti, "Save", "Choose the slot for the current sound"); });
       sv.setAttribute("aria-pressed", String(ui.saving === ti)); pre.append(sv);
+      const rn = keyBtn("Rename", "save", () => { ui.renaming = ui.renaming === ti ? -1 : ti; ui.saving = -1; build(); if (ui.renaming === ti) oled(ti, "Rename", "Choose the slot to rename"); });
+      rn.setAttribute("aria-pressed", String(ui.renaming === ti)); pre.append(rn);
       // en el mismo orden que en la controladora: capa de 16 knobs (dos filas de 8, CC 16–31), segunda página (CC 40…) y botones (CC 102…)
       const lay = el("div", { class: "ctl8" }), used = new Set();
       (e.layer || []).forEach((i, s) => {
