@@ -3639,7 +3639,7 @@ int main(int argc, char** argv) {
         // cambio entre la wifi de casa y la propia (hostapd reconfigura la antena y el USB puede perder datos: la interfaz
         // queda desalineada, «crusheada»). Solo al entrar o salir de la propia (10.42.0.1); una caída y vuelta de la wifi
         // o la conexión al arrancar no reabren nada. Se reabre 4 s después.
-        ctl.onNetCheck = [ap = false, due = 0]() mutable {
+        ctl.onNetCheck = [ap = false, due = 0, nameN = 0]() mutable {
 #ifdef __linux__
             bool nowAp = false; ifaddrs* ifa = nullptr;
             if (getifaddrs(&ifa) == 0) {
@@ -3651,8 +3651,18 @@ int main(int argc, char** argv) {
             }
             if (nowAp != ap) { ap = nowAp; due = 2; }   // comprobación cada 2 s: 2 vueltas = 4 s
             if (due > 0 && --due == 0) gReopen = true;
+            // Cada 30 s: si avahi se ha cambiado el nombre (al arrancar a veces ve un falso conflicto y pasa a freonmachine-2.local),
+            // se le devuelve el de la Pi para que freonmachine.local siga funcionando. En otro hilo: no frena al vigilante.
+            if (++nameN % 15 == 1) std::thread([] {
+                FILE* f = popen("h=$(hostname); c=$(busctl call org.freedesktop.Avahi / org.freedesktop.Avahi.Server GetHostName 2>/dev/null | cut -d'\"' -f2); "
+                                "[ -n \"$c\" ] && [ \"$c\" != \"$h\" ] && busctl call org.freedesktop.Avahi / org.freedesktop.Avahi.Server SetHostName s \"$h\" >/dev/null 2>&1 "
+                                "&& echo \"$c.local -> $h.local\"", "r");
+                if (!f) return;
+                char b[200] = {}; const bool got = std::fgets(b, sizeof b, f) != nullptr; pclose(f);
+                if (got) { b[std::strcspn(b, "\n")] = 0; std::printf("Red: el nombre había cambiado; recuperado (%s)\n", b); }
+            }).detach();
 #else
-            (void)ap; (void)due;
+            (void)ap; (void)due; (void)nameN;
 #endif
         };
         ctl.onReopen = [&]() { if (ctl.watchAudio && !openAudio(true)) std::printf("No pude reabrir el audio; lo intenta el vigilante.\n"); };
