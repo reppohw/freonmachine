@@ -44,6 +44,7 @@
 #include "RtAudio.h"
 #include "RtMidi.h"
 #include "drums.h"
+#include "sala.h"
 #include "fx.h"
 #include "par.h"
 #include "live.h"
@@ -281,7 +282,11 @@ struct Audio {
     // grabación al sampler: 0 parado, 1 grabando, 2 terminada (el hilo de control la recoge)
     std::vector<float> recL, recR; std::atomic<int> recState{0}; std::atomic<long> recLen{0}; int recSrc = 0;
     Spsc<Cmd, 16384> cmds; Spsc<Midi, 4096> midi; std::mutex midiMx;   // la cola de MIDI es de un solo escritor: los que escriben fuera del hilo de MIDI pasan por pushMidi
-    void pushMidi(const Midi& m) { std::lock_guard<std::mutex> lk(midiMx); midi.push(m); }
+    void pushMidi(const Midi& m) { std::lock_guard<std::mutex> lk(midiMx); midi.push(m); if (netTap.load(std::memory_order_relaxed)) netOut.push(m); }
+    // sala en red: lo que se toca aquí se copia a netOut (lo manda el hilo de red); lo que llega de la otra Freon entra por
+    // pushMidiNet, que no se copia (si no, rebotaría entre las dos)
+    std::atomic<bool> netTap{false}; Spsc<Midi, 4096> netOut;
+    void pushMidiNet(const Midi& m) { std::lock_guard<std::mutex> lk(midiMx); midi.push(m); }
     Spsc<Feedback, 4096> fb; Spsc<CtlMidi, 4096> ctlq;
 
     void prepare(float rate) {
@@ -1071,7 +1076,7 @@ struct Control {
         st["d.kit"] = 0;
         st["cb.amt"] = 1; st["cb.sel"] = -1; for (int n = 0; n < kCombos; ++n) { st["cb." + std::to_string(n) + ".on"] = 0; st["cb." + std::to_string(n) + ".act"] = 0; ss["cb." + std::to_string(n) + ".keys"] = ""; }   // combinaciones de efectos (keys: macro aprendida)
         st["solo.mode"] = 0;   // solos: 0 = se suman (latch), 1 = exclusivo (X-OR)
-        st["midi.mixch"] = 16; st["midi.knob"] = 1; st["midi.fb"] = 1; ss["midi.skip"] = "oxi,mc-24";   // canal del mezclador, modo de knobs, devolver valores, a quién no
+        st["midi.mixch"] = 16; st["midi.knob"] = 1; st["midi.fb"] = 1; ss["midi.skip"] = "oxi,mc-24"; ss["midi.salaAddr"] = ""; ss["midi.salaCode"] = ""; ss["midi.salaName"] = "";   // canal del mezclador, modo de knobs, devolver valores, a quién no
         const int N[8] = {36, 38, 39, 37, 45, 42, 46, 56};
         for (int l = 0; l < 8; ++l) {
             const std::string L = "d.l" + std::to_string(l) + ".";
@@ -2002,7 +2007,7 @@ struct Control {
             std::string spec = specJson(); spec.pop_back(); spec += "," + mixSpecJson() + ",\"outs\":" + std::to_string(au.outCh) + ",\"ins\":" + std::to_string(au.inCh) + "}";
             spec.pop_back(); spec += "," + liveSpecJson() + "}";
             midiSeen_ = ~0u;   // que el monitor MIDI se reenvíe a la pantalla nueva
-            srv.send(client, "spec " + spec); srv.send(client, "files " + filesJson()); srv.send(client, "state " + stateJson()); srv.send(client, "memlist " + memList()); srv.send(client, "cblearn " + std::to_string(learn_)); srv.send(client, "learn " + learnJson()); srv.send(client, "trec " + trecLast_); srv.send(client, "trecs " + takesJson()); if (rpActive_) srv.send(client, "rplay " + rpStatus_);
+            srv.send(client, "spec " + spec); srv.send(client, "files " + filesJson()); srv.send(client, "state " + stateJson()); srv.send(client, "memlist " + memList()); srv.send(client, "cblearn " + std::to_string(learn_)); srv.send(client, "learn " + learnJson()); srv.send(client, "sala " + salaJson()); srv.send(client, "trec " + trecLast_); srv.send(client, "trecs " + takesJson()); if (rpActive_) srv.send(client, "rplay " + rpStatus_);
         }
         else if (op == "kb") { int t, n, v; if (is >> t >> n >> v) au.cmds.push({K_NOTE, static_cast<int16_t>(t), static_cast<int16_t>(n), static_cast<int16_t>(v), 0}); }
         else if (op == "panic") au.cmds.push({K_ALLOFF, 0, 0, 0, 0});
@@ -2053,6 +2058,7 @@ struct Control {
         else if (op == "combo") { std::string w; int n; if (is >> w >> n) { if (w == "save") comboSave(n); else if (w == "down") comboPress(n, true); else if (w == "up") comboPress(n, false); else if (w == "off") comboOff(); else if (w == "learn") { if (n < 0 || n == learn_) { if (learn_ < 0) srv.broadcast("cblearn -1"); /* «done» sin nada que terminar: se contesta igual, para que ninguna pantalla se quede atascada */ else learnStop(); } else learnStart(n); } else if (w == "clear") comboClear(n); } }
         else if (op == "msnap") { std::string w; int n; if (is >> w >> n) { if (w == "save") snapSave(n); else if (w == "load") snapLoad(n); } }
         else if (op == "learn") learnCmd(is);
+        else if (op == "sala") salaCmd(is);
         else if (op == "sset") { std::string k; if (is >> k) { std::string v; std::getline(is, v); if (!v.empty() && v[0] == ' ') v.erase(0, 1); sset(k, v, client); } }
         else if (op == "files") srv.send(client, "files " + filesJson());
         else if (op == "wave") {   // forma de onda resumida para la pantalla
@@ -2120,6 +2126,81 @@ struct Control {
         if (ch < 0 || !st.count(key)) return;
         Tgt t; t.key = key; t.min = lo; t.max = hi; t.step = step; t.type = type;
         ccMap[addrCC(ch, cc)] = t; keyAddr[key] = addrCC(ch, cc);
+    }
+    // ---------------------------------------------------------- sala: ensayo en red (ver src/sala.h)
+    // Viajan los cambios de estado (lo mismo que se reparte a las webs), las notas y el reloj; cada Freon genera su sonido.
+    // Lo de cada máquina no viaja: canales y ajustes MIDI, volumen de escucha, pre-escucha, salidas y grabación.
+    sala::Link sala_; bool salaApplying_ = false; unsigned salaGen_ = 0; std::chrono::steady_clock::time_point salaBpmAt_{};
+    static bool salaLocal(const std::string& k) {
+        auto ends = [&](const char* e) { const size_t n = std::strlen(e); return k.size() >= n && k.compare(k.size() - n, n, e) == 0; };
+        return k == "ver" || k.rfind("midi.", 0) == 0 || k.rfind("rec.", 0) == 0 || ends(".ch") || ends(".cue") || ends(".out")
+            || k == "m.vol" || k == "m.cueLvl" || k == "m.cueMode" || k == "m.lim";
+    }
+    std::string salaJson() const {
+        return "{\"mode\":" + std::to_string(sala_.mode()) + ",\"st\":" + jstr(sala_.status().c_str()) + ",\"peer\":" + jstr(sala_.peerName().c_str())
+             + ",\"rtt\":" + jnum(sala_.rttMs()) + "}";
+    }
+    // lo que se reparte a las webs, también a la otra Freon (salvo lo que acaba de llegar de ella)
+    void salaOut(const std::string& msg) {
+        if (salaApplying_ || !sala_.connected()) return;
+        if (msg.rfind("set ", 0) == 0 || msg.rfind("sset ", 0) == 0) {
+            const size_t a = msg.find(' ') + 1, b = msg.find(' ', a); if (b == std::string::npos) return;
+            if (salaLocal(msg.substr(a, b - a))) return;
+            sala_.send(msg);
+        } else if (msg.rfind("state ", 0) == 0) sala_.send(msg);   // memoria, Home: el estado entero
+    }
+    void salaState(const std::string& js) {   // estado entero de la otra Freon; lo de esta máquina se queda
+        const std::string dir = base + "/cache", f = dir + "/sala-estado.json"; std::error_code ec; std::filesystem::create_directories(dir, ec);
+        { std::ofstream o(f, std::ios::binary); o << js; if (!o) return; }
+        if (learn_ >= 0) learnStop();
+        comboOff();
+        std::map<std::string, float> keepF; std::map<std::string, std::string> keepS;
+        for (auto& [k, v] : st) if (salaLocal(k)) keepF[k] = v;
+        for (auto& [k, v] : ss) if (salaLocal(k)) keepS[k] = v;
+        const std::string keep = file; file = f; load(); file = keep;
+        for (auto& [k, v] : keepF) st[k] = v;
+        for (auto& [k, v] : keepS) ss[k] = v;
+        au.cmds.push({K_ALLOFF, 0, 0, 0, 0});
+        pushAll(); mapDirty = true; dirty = true; dirtyAt = std::chrono::steady_clock::now();
+        srv.broadcast("state " + stateJson());
+        // samples que la otra tiene y esta no: se avisa (suenan en silencio)
+        std::string miss;
+        for (auto& [k, v] : ss) if (!v.empty() && (k.rfind("samp.p", 0) == 0 || k == "brk.name") && ends_with(k, ".file") && !std::filesystem::exists(sampDir() + "/" + v)) { if (!miss.empty()) miss += ", "; miss += v; }
+        if (!miss.empty()) srv.broadcast("note Session|missing samples here: " + miss);
+        std::printf("Sala: estado recibido de la otra Freon\n");
+    }
+    static bool ends_with(const std::string& s, const char* e) { const size_t n = std::strlen(e); return s.size() >= n && s.compare(s.size() - n, n, e) == 0; }
+    void salaTick() {
+        for (auto& l : sala_.takeIn()) {
+            salaApplying_ = true;
+            if (l == "joined") { salaApplying_ = false; if (sala_.mode() == 1) sala_.send("state " + stateJson()); continue; }
+            std::istringstream is(l); std::string op; is >> op;
+            if (op == "set") { std::string k; float v; if (is >> k >> v && !salaLocal(k)) set(k, v, -1); }
+            else if (op == "sset") { std::string k; if (is >> k && !salaLocal(k)) { std::string v; std::getline(is, v); if (!v.empty() && v[0] == ' ') v.erase(0, 1); sset(k, v, -1); } }
+            else if (op == "state") salaState(l.substr(6));
+            else if (op == "bpm") { float b; if (is >> b && b > 20 && b < 400) au.clkBpm.store(b); }
+            salaApplying_ = false;
+        }
+        const auto now = std::chrono::steady_clock::now();
+        // el tempo del reloj (lo mide el puerto MIDI que lo recibe): la anfitriona lo manda dos veces por segundo
+        if (sala_.mode() == 1 && sala_.connected() && now - salaBpmAt_ > std::chrono::milliseconds(500)) { salaBpmAt_ = now; const float b = au.clkBpm.load(); if (b > 20) sala_.send("bpm " + jnum(b)); }
+        if (sala_.statusGen() != salaGen_ || (sala_.connected() && now - salaStAt_ > std::chrono::seconds(2))) { salaGen_ = sala_.statusGen(); salaStAt_ = now; srv.broadcast("sala " + salaJson()); }
+        au.netTap.store(sala_.connected(), std::memory_order_relaxed);
+    }
+    std::chrono::steady_clock::time_point salaStAt_{};
+    void salaCmd(std::istringstream& is) {
+        std::string w; is >> w;
+        if (w == "off") { sala_.stop(); au.netTap = false; std::printf("Sala: apagada\n"); }
+        else if (w == "host" || w == "join") {
+            const std::string code = ss["midi.salaCode"], name = ss["midi.salaName"].empty() ? std::string("Freon") : ss["midi.salaName"];
+            if (code.size() < 4) { srv.broadcast("note Session|set a session code first (4 characters or more)"); return; }
+            std::string addr = ss["midi.salaAddr"]; int port = 8090;
+            const size_t c = addr.rfind(':'); if (c != std::string::npos) { port = std::atoi(addr.c_str() + c + 1); addr.resize(c); }
+            if (port < 1024 || port > 65535) port = 8090;
+            if (w == "join" && addr.empty()) { srv.broadcast("note Session|write the other machine’s address first"); return; }
+            sala_.start(w == "host" ? 1 : 2, addr, port, code, name);
+        }
+        srv.broadcast("sala " + salaJson());
     }
     // ---------------------------------------------------------- MIDI learn
     // Asignaciones tuyas encima del mapa fijo: un CC (canal + número, de cualquier controladora salvo la XL 3) → un parámetro.
@@ -2966,6 +3047,12 @@ struct Control {
     std::chrono::steady_clock::time_point lastFb{}, lastWd{}, lastRunaway{}, stallSince = std::chrono::steady_clock::now(); uint64_t lastCalls = 0;
     void run(std::atomic<bool>& quit) {
         srv.onMessage = [this](int c, const std::string& m) { onMessage(c, m); };
+        srv.onBroadcast = [this](const std::string& m) { salaOut(m); };
+        // MIDI de la otra Freon: directo al audio (hilo de red). Lo de aquí: lo que se ha copiado a netOut; la que se une
+        // no manda su reloj (manda el de la anfitriona)
+        sala_.onMidi = [this](unsigned char a, unsigned char b, unsigned char c) { au.pushMidiNet({a, b, c, monoNow()}); };
+        sala_.takeMidi = [this](unsigned char& a, unsigned char& b, unsigned char& c) {
+            Midi m; while (au.netOut.pop(m)) { if (sala_.mode() == 2 && (m.s >= 0xF8 || m.s == 0xF2)) continue; a = m.s; b = m.d1; c = m.d2; return true; } return false; };
         auto last = std::chrono::steady_clock::now();
         while (!quit) {
             srv.poll(10);
@@ -2978,6 +3065,7 @@ struct Control {
             }
             // controladoras MIDI
             { CtlMidi m; int n = 0; while (n++ < 512 && au.ctlq.pop(m)) onCtl(m); }
+            salaTick();
             if (mapDirty) buildMap();
             if (dumpPending) dumpAll();
             const auto now = std::chrono::steady_clock::now();

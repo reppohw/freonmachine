@@ -111,6 +111,8 @@ body.learning [data-k].armed { outline: 2px solid var(--oled); animation: learnB
 .lrnrow .lrn-t { flex: 1 1 180px; }
 .lrnrow input[type=number] { width: 58px; }
 .lrnrow .key, #learnList > .row .key { width: auto; flex: 0 0 auto; }
+#salaStatus.ok { color: var(--oled); }
+.salarow { align-items: center; } .salarow .key { width: auto; flex: 0 0 auto; }
 
 /* --- tarjetas de pista --- */
 .cards { display: grid; gap: 12px; }
@@ -319,6 +321,7 @@ function connect() {
     else if (op === "memmsg") { const [w, ...n] = rest.split(" "); topMsg("Memories", `${w} ${n.join(" ")}`); }
     else if (op === "state") { ST = JSON.parse(rest); ready = true; build(); }
     else if (op === "set") { const [k, v] = rest.split(" "); ST[k] = Number(v); onRemote(k); }
+    else if (op === "sala") { SALA = JSON.parse(rest); drawSala(); }
     else if (op === "learn") { const was = LEARN; LEARN = JSON.parse(rest);
       if (was.arm && !LEARN.arm && LEARN.on && LEARN.maps.length) { const m = LEARN.maps[LEARN.maps.length - 1]; topMsg("MIDI Learn", `Ch ${m.ch} · CC ${m.cc} → ${learnLabel(m)}`); }
       if (!LEARN.arm) ui.learnArmKey = ""; markLearn(); drawLearnList(); }
@@ -1278,6 +1281,26 @@ function buildMem(box) {
     el("p", { class: "hint" }, "A memory keeps everything: instruments, drums, mixer, effects, combos and macros, sampler and breaks. MIDI settings stay as they are. Loading cuts the notes that are sounding."),
     el("div", { class: "scrow" }, name, save), list));
 }
+// ================================================================ sala: ensayo en red
+let SALA = { mode: 0, st: "off", peer: "", rtt: 0 };
+function drawSala() {
+  const box = $("#salaStatus"); if (!box) return;
+  const st = SALA.st, txt = st === "connected" ? `Connected with ${SALA.peer || "the other Freon"} · ${Math.round(SALA.rtt)} ms round trip`
+    : st === "waiting" ? "Hosting: waiting for the other Freon…" : st === "connecting" ? "Looking for the host…" : st === "off" ? "Off"
+    : st.startsWith("retrying: ") ? `Can’t join: ${st.slice(10)} (fix it and press Join again)` : st;
+  box.textContent = txt; box.className = "hint" + (st === "connected" ? " ok" : "");
+}
+function buildSala() {
+  const field = (k, label, ph, type = "text") => { const i = el("input", { type, value: ST[k] || "", placeholder: ph, "aria-label": label, autocomplete: "off" });
+    i.addEventListener("change", () => sendRaw(`sset ${k} ${i.value.trim()}`)); return el("label", { class: "field" }, el("span", { class: "label" }, label), i); };
+  const row = el("div", { class: "row" }, field("midi.salaName", "Your name", "Jorge"), field("midi.salaCode", "Session code", "same on both"), field("midi.salaAddr", "Host address (to join)", "100.x.x.x or name:8090"));
+  const btns = el("div", { class: "row salarow" },
+    keyBtn("Host", "", () => sendRaw("sala host")), keyBtn("Join", "", () => sendRaw("sala join")), keyBtn("Off", "zero", () => sendRaw("sala off")),
+    el("span", { id: "salaStatus", class: "hint" }, "Off"));
+  queueMicrotask(drawSala);
+  return [row, btns,
+    el("p", { class: "hint" }, "Two Freons play together over the network: knob moves, notes and the clock travel, and each machine makes its own sound at full quality. One hosts (port 8090) and the other joins its address; both use the same session code. When someone joins, they get the host’s whole state. Each machine keeps its own MIDI setup, listening volume, cue and outputs. Both need the same samples and breaks. Talk over Discord or Jitsi for now.")];
+}
 // ================================================================ MIDI learn
 let LEARN = { on: 0, arm: "", maps: [] };
 function learnLabel(m) {
@@ -1347,6 +1370,7 @@ function buildSet() {
   const lrnBox = el("div", { id: "learnList" });
   queueMicrotask(drawLearnList);
   box.append(
+    card("Online session", "rehearse together: each Freon makes its own sound", ...buildSala()),
     card("MIDI Learn", "your own assignments on top of the fixed map: press MIDI Learn at the top, click a knob or button, move a control", lrnBox,
       el("p", { class: "hint" }, "Synth knobs are stored by position (e.g. T1 · knob 3 of the layer), so they keep working when you change engine. They are saved apart from presets and memories. If one replaces a fixed control, yours wins. Min and max narrow the range the control moves (in %). The Launch Control XL3 is not used for learning.")),
     card("MIDI channels", "set the same ones you use on the Oxi", chRow),

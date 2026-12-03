@@ -277,6 +277,22 @@ Encima del mapa fijo puedes asignar cualquier knob o botón de una controladora,
 - **Ajustes > MIDI Learn:** la lista, con mínimo y máximo (en %) para acotar el recorrido de cada una, y Delete.
 - Se guardan en `freon-midilearn.json`, aparte del estado: los presets y las memorias no las tocan. La XL3 no se usa para aprender.
 
+### Ensayo en red (Online session)
+
+Dos Freon tocan juntas por la red. No viaja audio: viajan los movimientos de knobs, las notas y el reloj, y cada máquina genera su sonido con toda la calidad.
+
+1. En las dos: **Settings > Online session**, el mismo **Session code** (4 letras o más) y cada uno su nombre.
+2. Una pulsa **Host** (escucha en el puerto 8090). Lo normal: la de Jorge, que lleva el Oxi y el reloj.
+3. La otra escribe la dirección de la anfitriona en **Host address** (por ejemplo `192.168.1.137` en casa, o la de Tailscale entre casas) y pulsa **Join**.
+4. Al unirse recibe el estado entero de la anfitriona. Desde ahí, lo que toque cada uno suena en las dos.
+
+- **Lo de cada máquina no viaja:** canales y ajustes MIDI (y el MIDI Learn), volumen de escucha, pre-escucha, salidas y grabación.
+- **Samples y breaks:** tienen que estar en las dos; si a una le falta alguno, avisa.
+- **El reloj** lo manda la anfitriona; el de la que se une no cuenta.
+- **La voz** (el micro procesado) es audio: de momento solo suena en la máquina donde está el micro.
+- **Para hablar:** Discord o Jitsi con cascos.
+- Primera versión: lo de los demás llega con el retardo de la red (en casa, nada; entre casas, 20-100 ms) y aún no se compensa.
+
 ### Knobs en la pantalla
 
 Arrastra para moverlos. El scroll mueve la página; para mover un knob con la rueda o dos dedos, mantén ⌥ (Alt).
