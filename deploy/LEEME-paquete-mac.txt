@@ -1,0 +1,61 @@
+FREON MACHINE · para ensayar en red
+====================================
+
+Con esto tu Mac toca junto a la Freon de Jorge. Lo que mueve cada uno suena en las dos máquinas,
+y cada Mac genera su propio sonido con toda la calidad (por la red no viaja audio).
+
+Necesitas macOS 10.15 (Catalina) o posterior. Vale para Mac Intel y Apple Silicon.
+
+
+1. INSTALAR
+-----------
+Arrastra «Freon Machine» a la carpeta Aplicaciones.
+
+
+2. ABRIRLA LA PRIMERA VEZ
+-------------------------
+No está firmada por Apple, así que la primera vez el Mac no deja abrirla con doble clic:
+
+  - Clic derecho (o Ctrl + clic) sobre «Freon Machine» › Abrir › Abrir.
+  - Si aun así no deja (macOS 15 o posterior): intenta abrirla una vez, luego ve a
+    Ajustes del Sistema › Privacidad y seguridad, baja hasta «Freon Machine» y pulsa «Abrir igualmente».
+
+Después ya se abre con doble clic.
+
+Al abrirla se enciende el motor y se abre su pantalla en el navegador (http://127.0.0.1:8080).
+Mientras suena, su icono se queda en el Dock:
+  - Clic en el icono: vuelve a abrir la pantalla (si cerraste el navegador).
+  - Salir (Cmd + Q, o clic derecho en el icono › Salir): apaga la Freon (guarda antes lo que tengas).
+
+
+3. SONIDO Y CONTROLADORAS
+-------------------------
+- Suena por la salida de audio del Mac. Para elegir otra tarjeta: Settings › System › Audio output.
+- Tus controladoras MIDI se reconocen solas al enchufarlas.
+- Para asignarte knobs: botón «MIDI Learn» arriba, toca un knob de la pantalla y mueve el de tu controladora.
+
+
+4. CONECTARTE CON JORGE (entre casas)
+-------------------------------------
+Usamos Tailscale, que hace que los dos ordenadores se vean como si estuvieran en la misma casa.
+Es gratis y no hay que tocar el router.
+
+  a) Instala Tailscale desde https://tailscale.com/download (necesita macOS 12 o posterior;
+     si tu Mac es más viejo, díselo a Jorge) y crea tu cuenta.
+  b) Jorge te comparte su Freon desde Tailscale: te llega un enlace o un correo, acéptalo.
+  c) En Tailscale verás la máquina de Jorge con una dirección tipo 100.x.y.z.
+
+  En la pantalla de la Freon: Settings › Online session
+     Your name ............ tu nombre
+     Session code ......... el que os digáis (el mismo que Jorge)
+     Host address ......... la dirección 100.x.y.z de Jorge
+  y pulsa «Join». Arriba de esa tarjeta pone «Connected with Jorge» cuando ya estáis.
+
+Para hablaros: Discord o Jitsi con cascos (para que no se oiga el eco).
+
+
+SI ALGO NO VA
+-------------
+- «Can't join: the session codes don't match»: el código no es igual en los dos. Corrígelo y pulsa Join.
+- Se queda en «Looking for the host…»: Jorge aún no ha pulsado Host, o Tailscale no está conectado.
+- Lo que hace la Freon se apunta en: tu carpeta de usuario › Librería › Application Support › Freon Machine › freon.log
