@@ -19,3 +19,5 @@ memorias/
 # cuántas veces tocas cada parámetro (de cada máquina)
 usos.json*
 grabaciones/
+# asignaciones de MIDI learn (de cada máquina)
+freon-midilearn.json*

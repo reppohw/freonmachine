@@ -1,5 +1,9 @@
 # Freon Machine · mejoras pendientes
 
+## MIDI Learn (3-12-2026)
+- [x] Botón MIDI Learn: tocar un knob o botón de la pantalla y mover un control lo asigna (encima del mapa fijo; los knobs de los sintes por posición). Lista en Ajustes con mínimo, máximo y borrar. Archivo `freon-midilearn.json`.
+- [ ] Probarlo con una controladora de verdad en la Pi.
+
 ## Batería 808: notas de Jorge (15-11-2026), hechas el 16-11-2026 (falta que las escuche)
 - [x] Sin **Sweep**, sin **filtro** (Filter/Reso) y sin **Velocity**: cada golpe suena igual (como uno de 110, el nivel medido).
 - [x] **Clap:** Pitch mueve su tono; Snap = fuerza de las manos frente a la sala (y de 2 a 5 palmadas). Decay: la cola es la sala en banda estrecha (antes era siseo y sonaba a hi-hat, 16-11), de 8 ms a 0,3 s.

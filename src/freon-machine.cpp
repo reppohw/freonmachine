@@ -2002,7 +2002,7 @@ struct Control {
             std::string spec = specJson(); spec.pop_back(); spec += "," + mixSpecJson() + ",\"outs\":" + std::to_string(au.outCh) + ",\"ins\":" + std::to_string(au.inCh) + "}";
             spec.pop_back(); spec += "," + liveSpecJson() + "}";
             midiSeen_ = ~0u;   // que el monitor MIDI se reenvíe a la pantalla nueva
-            srv.send(client, "spec " + spec); srv.send(client, "files " + filesJson()); srv.send(client, "state " + stateJson()); srv.send(client, "memlist " + memList()); srv.send(client, "cblearn " + std::to_string(learn_)); srv.send(client, "trec " + trecLast_); srv.send(client, "trecs " + takesJson()); if (rpActive_) srv.send(client, "rplay " + rpStatus_);
+            srv.send(client, "spec " + spec); srv.send(client, "files " + filesJson()); srv.send(client, "state " + stateJson()); srv.send(client, "memlist " + memList()); srv.send(client, "cblearn " + std::to_string(learn_)); srv.send(client, "learn " + learnJson()); srv.send(client, "trec " + trecLast_); srv.send(client, "trecs " + takesJson()); if (rpActive_) srv.send(client, "rplay " + rpStatus_);
         }
         else if (op == "kb") { int t, n, v; if (is >> t >> n >> v) au.cmds.push({K_NOTE, static_cast<int16_t>(t), static_cast<int16_t>(n), static_cast<int16_t>(v), 0}); }
         else if (op == "panic") au.cmds.push({K_ALLOFF, 0, 0, 0, 0});
@@ -2052,6 +2052,7 @@ struct Control {
         else if (op == "sysact") { std::string w; if (is >> w && sysAction) sysAction(w); }
         else if (op == "combo") { std::string w; int n; if (is >> w >> n) { if (w == "save") comboSave(n); else if (w == "down") comboPress(n, true); else if (w == "up") comboPress(n, false); else if (w == "off") comboOff(); else if (w == "learn") { if (n < 0 || n == learn_) { if (learn_ < 0) srv.broadcast("cblearn -1"); /* «done» sin nada que terminar: se contesta igual, para que ninguna pantalla se quede atascada */ else learnStop(); } else learnStart(n); } else if (w == "clear") comboClear(n); } }
         else if (op == "msnap") { std::string w; int n; if (is >> w >> n) { if (w == "save") snapSave(n); else if (w == "load") snapLoad(n); } }
+        else if (op == "learn") learnCmd(is);
         else if (op == "sset") { std::string k; if (is >> k) { std::string v; std::getline(is, v); if (!v.empty() && v[0] == ' ') v.erase(0, 1); sset(k, v, client); } }
         else if (op == "files") srv.send(client, "files " + filesJson());
         else if (op == "wave") {   // forma de onda resumida para la pantalla
@@ -2120,6 +2121,127 @@ struct Control {
         Tgt t; t.key = key; t.min = lo; t.max = hi; t.step = step; t.type = type;
         ccMap[addrCC(ch, cc)] = t; keyAddr[key] = addrCC(ch, cc);
     }
+    // ---------------------------------------------------------- MIDI learn
+    // Asignaciones tuyas encima del mapa fijo: un CC (canal + número, de cualquier controladora salvo la XL 3) → un parámetro.
+    // Los knobs de los sintes se guardan por posición («T2, knob 5 de la capa»), así sirven para cualquier motor.
+    // Se guardan en freon-midilearn.json, aparte del estado: los presets y las memorias no las tocan.
+    struct LearnM { int ch = 0, cc = 0; std::string t; float lo = 0, hi = 1; };
+    std::vector<LearnM> learn2_; std::set<int> learnAddr_, learnFixed_; std::map<int, std::string> learnKey_;
+    bool learnOn_ = false; std::string learnArm_;
+    std::string learnFile() const { return base + "/freon-midilearn.json"; }
+    // clave de la web (t2.juno.5) → destino guardado: la posición en la capa (t2.k3) o en la segunda página (t2.q7); el resto, tal cual
+    std::string learnTarget(const std::string& k) const {
+        if (k.size() > 4 && k[0] == 't' && std::isdigit(static_cast<unsigned char>(k[1])) && k[2] == '.') {
+            const int t = k[1] - '1'; if (t < 1 || t >= NT) return k;
+            const auto it = st.find(k.substr(0, 3) + "eng"); if (it == st.end()) return k;
+            const int e = std::clamp(static_cast<int>(it->second), 0, E_COUNT - 1); const std::string pre = k.substr(0, 3) + kEng[e].key + ".";
+            if (k.rfind(pre, 0) != 0 || !std::isdigit(static_cast<unsigned char>(k[pre.size()]))) return k;
+            const int i = std::atoi(k.c_str() + pre.size());
+            for (int sl = 0; sl < 16; ++sl) if (kLayer[e][sl] == i) return k.substr(0, 3) + "k" + std::to_string(sl);
+            const auto p2 = page2(e); for (size_t sl = 0; sl < p2.size(); ++sl) if (p2[sl] == i) return k.substr(0, 3) + "q" + std::to_string(sl);
+        }
+        return k;
+    }
+    // destino guardado → clave de ahora y su rango (Tgt). false si ahora no existe (p. ej. un knob que este motor no tiene)
+    bool learnResolve(const std::string& tg, Tgt& out) const {
+        if (tg.size() > 4 && tg[0] == 't' && std::isdigit(static_cast<unsigned char>(tg[1])) && tg[2] == '.' && (tg[3] == 'k' || tg[3] == 'q') && std::isdigit(static_cast<unsigned char>(tg[4]))) {
+            const auto it = st.find(tg.substr(0, 3) + "eng"); if (it == st.end()) return false;
+            const int e = std::clamp(static_cast<int>(it->second), 0, E_COUNT - 1), sl = std::atoi(tg.c_str() + 4);
+            int i = -1;
+            if (tg[3] == 'k') { if (sl < 16) i = kLayer[e][sl]; } else { const auto p2 = page2(e); if (sl < static_cast<int>(p2.size())) i = p2[static_cast<size_t>(sl)]; }
+            if (i < 0 || i >= kEng[e].np) return false;
+            const PSpec& p = kEng[e].p[i]; out = {}; out.key = tg.substr(0, 3) + kEng[e].key + "." + std::to_string(i);
+            out.min = p.min; out.max = p.max; out.step = p.step; out.log = p.log;
+            if (e == E_DX && i == 0) out.max = static_cast<float>(std::max(0, dx7::libCount() - 1));
+            return st.count(out.key) > 0;
+        }
+        if (!st.count(tg)) return false;
+        out = {}; out.key = tg;
+        const auto ka = keyAddr.find(tg);   // si el mapa fijo ya lo lleva, se copia su forma (pasos, curva, botón)
+        if (ka != keyAddr.end()) { const auto cm = ccMap.find(ka->second); if (cm != ccMap.end() && cm->second.key == tg) { out = cm->second; return true; } }
+        if (tg.size() > 4 && tg[0] == 't' && tg[2] == '.') {   // parámetro concreto de un motor (de la tercera página o un botón)
+            for (int e = 0; e < E_COUNT; ++e) { const std::string pre = tg.substr(0, 3) + kEng[e].key + "."; if (tg.rfind(pre, 0) != 0) continue;
+                const int i = std::atoi(tg.c_str() + pre.size());
+                if (i >= kBtn0) { out.min = 0; out.max = 1; out.step = 1; out.type = 1; return true; }
+                if (i >= 0 && i < kEng[e].np) { const PSpec& p = kEng[e].p[i]; out.min = p.min; out.max = p.max; out.step = p.step; out.log = p.log; return true; } }
+        }
+        float lo, hi; rangeOf(tg, lo, hi); if (!(hi > lo) || hi - lo > 1e6f) { lo = 0; hi = 1; }
+        out.min = lo; out.max = hi;
+        static const std::set<std::string> kStep = {"m.gdiv", "m.throwDiv", "m.rSize", "m.spType", "m.swRate", "m.cbPitch", "m.dtype", "m.cueMode", "samp.sel", "sub.oct"};
+        if (kStep.count(tg)) out.step = 1;
+        if (tg == "m.res" || tg == "sub.glide") out.log = true;
+        if (out.step >= 1 && out.max - out.min <= 1.0f) out.type = 1;   // 0/1: botón que alterna
+        return true;
+    }
+    void learnApply() {   // (desde buildMap, después del mapa fijo)
+        const auto prevKeys = learnKey_; const auto prevFixed = learnFixed_;
+        learnAddr_.clear(); learnFixed_.clear(); learnKey_.clear();
+        for (const auto& L : learn2_) {
+            const int a = addrCC(L.ch, L.cc); Tgt t;
+            if (!learnResolve(L.t, t)) continue;
+            if (t.type == 0 && (L.lo > 0.0f || L.hi < 1.0f)) {   // recorrido acotado: de lo a hi del rango completo
+                const Tgt full = t; t.min = denorm(full, L.lo); t.max = denorm(full, L.hi);
+                if (!(t.max > t.min)) continue;
+            }
+            if (ccMap.count(a)) learnFixed_.insert(a);
+            ccMap[a] = t; keyAddr[t.key] = a; learnAddr_.insert(a); learnKey_[a] = t.key;
+        }
+        if (prevKeys != learnKey_ || prevFixed != learnFixed_) srv.broadcast("learn " + learnJson());   // cambio de motor: la lista dice a qué apunta ahora
+    }
+    std::string learnJson() const {
+        std::string o = "{\"on\":" + std::string(learnOn_ ? "1" : "0") + ",\"arm\":" + jstr(learnArm_.c_str()) + ",\"maps\":[";
+        for (size_t i = 0; i < learn2_.size(); ++i) {
+            const auto& L = learn2_[i]; const int a = addrCC(L.ch, L.cc); const auto k = learnKey_.find(a);
+            if (i) o += ",";
+            o += "{\"ch\":" + std::to_string(L.ch + 1) + ",\"cc\":" + std::to_string(L.cc) + ",\"t\":" + jstr(L.t.c_str()) + ",\"key\":" + jstr(k == learnKey_.end() ? "" : k->second.c_str())
+               + ",\"lo\":" + jnum(L.lo) + ",\"hi\":" + jnum(L.hi) + ",\"fixed\":" + (learnFixed_.count(a) ? "1" : "0") + "}";
+        }
+        return o + "]}";
+    }
+    void learnSave() const {
+        std::string js = "[";
+        for (size_t i = 0; i < learn2_.size(); ++i) { const auto& L = learn2_[i]; if (i) js += ",\n";
+            js += "{\"ch\":" + std::to_string(L.ch + 1) + ",\"cc\":" + std::to_string(L.cc) + ",\"t\":" + jstr(L.t.c_str()) + ",\"lo\":" + jnum(L.lo) + ",\"hi\":" + jnum(L.hi) + "}"; }
+        js += "]\n";
+        const std::string f = learnFile(), tmp = f + ".tmp";
+        FILE* o = std::fopen(tmp.c_str(), "wb"); bool ok = o && std::fwrite(js.data(), 1, js.size(), o) == js.size();
+        if (o) ok = std::fclose(o) == 0 && ok;
+        if (ok) std::rename(tmp.c_str(), f.c_str()); else std::remove(tmp.c_str());
+    }
+    void learnLoad() {   // [{"ch":1,"cc":20,"t":"m.space","lo":0,"hi":1},…]
+        std::ifstream in(learnFile()); std::string js((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        auto num = [&](size_t a, size_t b, const char* f, float d) { const std::string pat = std::string("\"") + f + "\":"; const size_t q = js.find(pat, a); return q != std::string::npos && q < b ? static_cast<float>(std::atof(js.c_str() + q + pat.size())) : d; };
+        for (size_t p = 0; (p = js.find('{', p)) != std::string::npos;) {
+            const size_t e = js.find('}', p); if (e == std::string::npos) break;
+            LearnM L; L.ch = static_cast<int>(num(p, e, "ch", 0)) - 1; L.cc = static_cast<int>(num(p, e, "cc", -1)); L.lo = num(p, e, "lo", 0); L.hi = num(p, e, "hi", 1);
+            const size_t q = js.find("\"t\":\"", p); if (q != std::string::npos && q < e) { const size_t z = js.find('"', q + 5); if (z != std::string::npos && z < e) L.t = js.substr(q + 5, z - q - 5); }
+            L.lo = std::clamp(L.lo, 0.0f, 1.0f); L.hi = std::clamp(L.hi, 0.0f, 1.0f);
+            if (L.ch >= 0 && L.ch < 16 && L.cc >= 0 && L.cc < 128 && !L.t.empty() && L.t.size() < 64 && L.hi > L.lo) learn2_.push_back(L);
+            p = e;
+        }
+        if (!learn2_.empty()) std::printf("MIDI learn: %zu asignaciones\n", learn2_.size());
+    }
+    void learnChanged(bool save) { mapDirty = true; buildMap(); if (save) learnSave(); srv.broadcast("learn " + learnJson()); }
+    void learnAssign(int ch, int cc) {
+        const std::string t = learnArm_; learnArm_.clear();
+        learn2_.erase(std::remove_if(learn2_.begin(), learn2_.end(), [&](const LearnM& L) { return L.ch == ch && L.cc == cc; }), learn2_.end());   // un CC, un destino
+        LearnM L; L.ch = ch; L.cc = cc; L.t = t; learn2_.push_back(L);
+        std::printf("MIDI learn: canal %d CC %d → %s\n", ch + 1, cc, t.c_str());
+        learnChanged(true);
+    }
+    void learnCmd(std::istringstream& is) {
+        std::string w; is >> w;
+        if (w == "on") { learnOn_ = true; learnArm_.clear(); }
+        else if (w == "off") { learnOn_ = false; learnArm_.clear(); }
+        else if (w == "tgt") { std::string k; if (is >> k && learnOn_ && st.count(k)) learnArm_ = learnTarget(k); }
+        else if (w == "cancel") learnArm_.clear();
+        else if (w == "del") { int i; if (is >> i && i >= 0 && i < static_cast<int>(learn2_.size())) { learn2_.erase(learn2_.begin() + i); learnChanged(true); return; } }
+        else if (w == "range") { int i; float lo, hi; if (is >> i >> lo >> hi && i >= 0 && i < static_cast<int>(learn2_.size()) && std::isfinite(lo) && std::isfinite(hi)) {
+                lo = std::clamp(lo, 0.0f, 1.0f); hi = std::clamp(hi, 0.0f, 1.0f); if (hi - lo < 0.01f) return;
+                learn2_[static_cast<size_t>(i)].lo = lo; learn2_[static_cast<size_t>(i)].hi = hi; learnChanged(true); return; } }
+        else if (w == "clear") { learn2_.clear(); learnChanged(true); return; }
+        srv.broadcast("learn " + learnJson());
+    }
     void buildMap() {
         ccMap.clear(); keyAddr.clear(); mapDirty = false;
         gLpdSamp = chOf("samp.ch"); gLpdGran = chOf("gran.ch");
@@ -2181,6 +2303,7 @@ struct Control {
             for (int n = 0; n < 8; ++n) keyAddr["ms." + std::to_string(n) + ".on"] = addrNote(mc, 48 + n);
             keyAddr["solo.mode"] = addrNote(mc, 62);
         }
+        learnApply();
         dumpPending = true;
     }
     // valor que se devuelve a la controladora (0-127)
@@ -2725,6 +2848,11 @@ struct Control {
     void onCtl(const CtlMidi& m) {
         // la XL 3 va aparte (su canal 16 no es el del mezclador), y solo por su puerto DAW: lo que mande en su modo de fábrica no toca nada
         if (m.port >= 0 && m.port < 1000 && portHas(m.port, "lcxl3")) { if (portHas(m.port, "daw")) xl3(m); return; }
+        if ((m.s & 0xF0) == 0xB0) {   // MIDI learn: aprendiendo, el primer CC que llega se asigna; los ya aprendidos mandan sobre el mapa fijo
+            const int a0 = addrCC(m.s & 0x0F, m.d1);
+            if (learnOn_ && !learnArm_.empty()) { if (!isEcho(a0, m.d2)) learnAssign(m.s & 0x0F, m.d1); return; }
+            if (learnAddr_.count(a0)) { if (!isEcho(a0, m.d2)) knobIn(m, a0); return; }
+        }
         if (m.port >= 0 && m.port < 1000 && portHas(m.port, "lpd8") && lpd8(m)) return;
         const int ty = m.s & 0xF0; int ch = m.s & 0x0F;
         if (ty == 0xC0) { onProgram(ch, m.d1); return; }
@@ -2753,8 +2881,13 @@ struct Control {
         if (ch == mixCh() && cc == 109) { if (val >= 64) comboOff(); if (val >= 64) for (const char* k : {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt", "m.comb", "m.sweep", "m.spFrz", "m.chorus", "m.width", "m.thFrz", "m.lofi"}) if (st[k] != 0) set(k, 0, kMidiSrc); return; }   // todo el máster a cero
         if (ch == chOf("brk.ch") && cc >= 102 && cc < 110) { brkHold(cc - 102, val >= 64); return; }   // holds: mientras se pulsa
         if (ch == chOf("samp.ch") && cc == 111) { if (val >= 64) { const bool on = au.recState.load() == 0; if (on) { au.cmds.push({K_REC, 0, static_cast<int16_t>(st["rec.src"]), 0, 1}); srv.broadcast("rec 1"); } else au.cmds.push({K_REC, 0, 0, 0, 0}); } return; }
-        const int a = addrCC(ch, cc); const auto it = ccMap.find(a); if (it == ccMap.end()) return;
-        const Tgt& t = it->second;
+        knobIn(m, addrCC(ch, cc));
+    }
+    // un knob o botón del mapa (fijo o aprendido): recogida, encoders, botones y anillos de LED
+    void knobIn(const CtlMidi& m, int a) {
+        const int val = m.d2;
+        const auto it = ccMap.find(a); if (it == ccMap.end()) return;
+        const Tgt t = it->second;   // (copia: set() puede reconstruir el mapa)
         const int pa = a + (m.port + 1) * 0x100000;   // cada controladora lleva su propia posición: dos en el mismo CC no se pisan
         if (t.type == 1) { button(a, t.key, val >= 64); return; }
         const float cur = st[t.key], cn = norm(t, cur);
@@ -3465,7 +3598,7 @@ int main(int argc, char** argv) {
         for (const std::string& old : {base + "/groovebox-estado.json", base + "/../groovebox/groovebox-estado.json"})
             if (std::filesystem::exists(old)) { const std::string nf = ctl.file; ctl.file = old; ctl.load(); ctl.file = nf; ctl.dirty = true; std::printf("Estado recogido de %s\n", old.c_str()); break; }
     if (!ctl.dirty) ctl.load();
-    ctl.useLoad(); ctl.trecStart();
+    ctl.useLoad(); ctl.learnLoad(); ctl.trecStart();
     ctl.performanceOff(); marca("cargar estado");
     ctl.pushAll(); marca("aplicar estado");
     gMixCh = ctl.mixCh();

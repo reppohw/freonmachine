@@ -263,6 +263,20 @@ al encender un solo se apagan los demás.
 | 101 | no se pudo guardar, o el audio se ha caído |
 | 102–104 | breaks, granular y voz están encendidos |
 
+### MIDI Learn: tus propias asignaciones
+
+Encima del mapa fijo puedes asignar cualquier knob o botón de una controladora, como en Ableton:
+
+1. Pulsa **MIDI Learn** arriba. Lo que se puede asignar se marca con un recuadro.
+2. Toca un knob o botón de la pantalla (no se mueve): parpadea.
+3. Mueve un control de la controladora: queda asignado. Elige otro o pulsa **MIDI Learn** (o Esc) para salir.
+
+- **Knobs de los sintes:** se guardan por posición («T1 · knob 3 de la capa»), así siguen valiendo al cambiar de motor.
+- **Botones:** pulsar alterna; mantener más de 0,4 s funciona solo mientras se mantiene, como los fijos.
+- **Si choca con un CC fijo:** manda la tuya.
+- **Ajustes > MIDI Learn:** la lista, con mínimo y máximo (en %) para acotar el recorrido de cada una, y Delete.
+- Se guardan en `freon-midilearn.json`, aparte del estado: los presets y las memorias no las tocan. La XL3 no se usa para aprender.
+
 ### Knobs en la pantalla
 
 Arrastra para moverlos. El scroll mueve la página; para mover un knob con la rueda o dos dedos, mantén ⌥ (Alt).
