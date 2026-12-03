@@ -2,7 +2,7 @@
 
 ## Ensayo en red (3-12-2026): Jorge (mezcla y secuencia) y Kaks (sintes, pads, efectos del máster y breaks)
 - [x] Fase 1: enlace entre dos Freon (`src/sala.h`): estado al unirse, cambios, notas y reloj de la anfitriona. Probado en el Mac con dos Freon.
-- [ ] Probar Mac ↔ Pi con sonido.
+- [x] Probar Mac ↔ Pi con sonido (3-12-2026: funciona en los dos sentidos).
 - [ ] Fase 2: reloj compartido y notas a tiempo (compensar el retardo de internet).
 - [ ] Fase 3: entre casas con Tailscale. Kaks: Mac viejo (comprobar que compila).
 - [ ] Fase 4: roles (quién controla qué).
