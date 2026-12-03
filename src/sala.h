@@ -46,7 +46,7 @@ public:
     }
     void stop() {
         quit_ = true; if (th_.joinable()) th_.join();
-        closeFd(peer_); closeFd(lis_); connected_ = false; mode_ = 0;
+        closeFd(peer_); closeFd(lis_); connected_ = false; greeted_ = false; mode_ = 0;
     }
     bool connected() const { return connected_.load(); }
     int mode() const { return mode_; }
@@ -148,6 +148,8 @@ private:
         if (wbuf_.size() > (8u << 20)) dropPeer("el otro lado no recibe");
     }
     void run() {
+        greeted_ = false; connected_ = false; rbuf_.clear(); wbuf_.clear(); why_.clear(); rtt_ = 0;   // nada de la conexión anterior (pulsar Host o Join otra vez)
+        { std::lock_guard<std::mutex> lk(outMx_); outQ_.clear(); }
         if (mode_ == 1) {
             if (!listenOn()) { setStatus("error: port " + std::to_string(port_) + " busy", ""); std::printf("Sala: no puedo escuchar en el puerto %d\n", port_); return; }
             setStatus("waiting", ""); std::printf("Sala: esperando en el puerto %d\n", port_);
