@@ -23,7 +23,7 @@ Freon Machine tiene que ser **eficiente y muy estable**. Esto pesa más que cual
   - Web en `http://<ip>:8080`.
   - Servicio `freon-machine` (systemd): se reinicia solo al matar el proceso (`pkill -x freon-machine`).
 - **Interfaz:** Focusrite **Scarlett 4i4** (3.ª gen.) desde el 23-11-2026. Máster en salidas 1-2, pre-escucha en 3-4, Input 1-4 = entradas 1-4, buffer 128 (2,7 ms). Su mezclador interno queda puenteado: al abrir la tarjeta, la Freon pone cada salida directa de su PCM (`scarlettDirect`), así las entradas solo suenan a través de la Freon. Los ajustes de sistema están en `freon-sistema.txt` de la Pi y se cambian desde System en la web. Tarjeta en la Pi: microSD de 128 GB desde el 30-11-2026 (clonada de la de 64 GB). **Cascos:** meter o sacar el jack con la ruedita de cascos alta reinicia la Scarlett (pico de consumo de su amplificador; se alimenta solo por USB, firmware 1605 = el último). Con la ruedita al mínimo o a media no pasa: es del aparato, no de la Freon, que se recupera sola en 2-3 s.
-- **MIDI:** Oxi One (secuenciador), LPD8 mk2 (sampler, breaks, granular, máster) y Nakedboards MC-24. La Launch Control XL 3 y la BCR32 son ideas, aún sin comprar.
+- **MIDI:** Oxi One (secuenciador), LPD8 mk2 (sampler, breaks, granular, máster) y Nakedboards MC-24. Plan de controladoras (3-12-2026): BCR32 + LPD8 + Launch Control XL 3 (la de cambio aún no ha llegado; la BCR32, sin comprar).
 - El retraso de salida es buffer × bloques (ajuste «Safety blocks» en System).
 
 ## Desplegar en la Pi

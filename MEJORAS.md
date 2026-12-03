@@ -10,7 +10,7 @@
 
 ## MIDI Learn (3-12-2026)
 - [x] Botón MIDI Learn: tocar un knob o botón de la pantalla y mover un control lo asigna (encima del mapa fijo; los knobs de los sintes por posición). Lista en Ajustes con mínimo, máximo y borrar. Archivo `freon-midilearn.json`.
-- [ ] Probarlo con una controladora de verdad en la Pi.
+- [x] Probado con una controladora de verdad (Jorge, 3-12-2026).
 
 ## Batería 808: notas de Jorge (15-11-2026), hechas el 16-11-2026 (falta que las escuche)
 - [x] Sin **Sweep**, sin **filtro** (Filter/Reso) y sin **Velocity**: cada golpe suena igual (como uno de 110, el nivel medido).
@@ -81,7 +81,8 @@
 - [ ] Batería en la controladora: hoy son 64 CC (8 knobs × 8 sonidos). Con una controladora de 16 knobs harían falta páginas (por ejemplo, 2 parámetros por sonido y página); decidir cuando haya hardware.
 - [ ] Niveles entre motores: igualados midiendo una nota sostenida. Escuchar si algún motor queda alto o bajo en la práctica.
 
-## Hardware de control (por decidir)
+## Hardware de control
+- [x] Decidido (3-12-2026): en principio, BCR32 + LPD8 + Launch Control XL 3 (la de cambio, sin fecha). Ver CONTROLADORAS.md. Lo de abajo queda como historia.
 - [ ] Plan de Jorge: 4 controladoras de 16 knobs (batería y las 3 pistas de sinte), 1 para sampler, granular, voz y efectos de máster, y 1 de mezclador con 3–4 knobs por canal más faders.
 - [ ] Opciones barajadas: Launch Control (comercial, un LED por knob), Intech Grid (EN16, BU16, PBF4, EF44: modulares, sin soldar, un LED RGB por encoder, programables) o construcción propia (Raspberry Pi Pico + encoders con anillo de LEDs y placa propia encargada montada).
 - [ ] Siguiente paso propuesto: probar un solo EN16 de Intech, o un prototipo de 4 encoders con anillo en protoboard, antes de comprar el resto.
@@ -103,7 +104,7 @@
 
 ## Ideas de Jorge para más adelante
 - [x] Compresor de bus en el máster (7-11-2026). Siguen: graves limpios y EQ de máster.
-- [ ] Sonido final más cercano a un máster (decidido por Jorge el 7-11-2026). Muy importantes: compresor de bus en el máster, graves limpios (corte bajo 40 Hz, mono bajo 120 Hz, corte de graves en envíos) y EQ de máster sutil. Después: reverb que cede con el bombo, limitador con 1–2 dB de reducción y medidor LUFS. Sin saturación de cinta en el máster.
+- [ ] (Aparcado: el 3-12-2026 Jorge no ve que haga falta; lo de sonido lo retomará él.) Sonido final más cercano a un máster (decidido por Jorge el 7-11-2026). Muy importantes: compresor de bus en el máster, graves limpios (corte bajo 40 Hz, mono bajo 120 Hz, corte de graves en envíos) y EQ de máster sutil. Después: reverb que cede con el bombo, limitador con 1–2 dB de reducción y medidor LUFS. Sin saturación de cinta en el máster.
 - [x] Summing quitado (7-11-2026).
 - [x] Pantalla «System» en Settings: audio, buffer, frecuencia, núcleos, salidas, MIDI, apagar y reiniciar, con vuelta atrás (6-11-2026). Faltan red y latencia de cada interfaz.
 - [x] Web: el scroll con dos dedos mueve la página; los knobs solo cambian arrastrando, o con ⌥ + scroll (5-11-2026).
