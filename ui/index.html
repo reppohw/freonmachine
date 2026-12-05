@@ -228,8 +228,9 @@ h2 span { font-size: 11px; letter-spacing: 0.08em; color: var(--dim); text-trans
 .mfx .blk { justify-items: center; text-align: center; }
 .mfx .scenes { grid-column: 1 / -1; justify-items: stretch; }
 #sysBox select, .row .field select { max-width: 100%; }
-#sysBox .field { min-width: 0; max-width: 100%; flex: 0 1 200px; }   /* todos del mismo tamaño: el último de una fila no se estira */
-#sysBox .scrow, #sysBox > .hint { flex: 1 1 100%; }
+.vislink { color: var(--oled); font-size: 13px; }
+#sysBox .field, #sysSysBox .field, #sysNetBox .field { min-width: 0; max-width: 100%; flex: 0 1 200px; }   /* todos del mismo tamaño: el último de una fila no se estira */
+#sysBox .scrow, #sysBox > .hint, [id^="sys"][id$="Box"] .scrow, [id^="sys"][id$="Box"] > .hint { flex: 1 1 100%; }
 .mfx .scrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .mfx .blk .knob { width: 74px; } .mfx .blk .knob svg { width: 52px; height: 52px; }
 .mfx .blk.live { border-color: #5a2a20; box-shadow: inset 0 0 0 1px rgba(255,77,46,.25); }
@@ -316,7 +317,7 @@ let SPEC = null, ST = {}, FILES = { samples: [], breaks: [], facSamples: [], fac
 const WAVES = {}, LIVE = { slice: -1, head: 0, vgr: 0, rec: 0, recSec: 0, f0: 0, grains: [], seg: [] };
 const pending = new Map();
 function connect() {
-  { const v = $("#visLink"); if (v) { v.href = `http://${location.host}/nevera.html`; v.textContent = `Visuals ↗  ${location.host}/nevera.html`; } }
+  { const v = $("#visLink"); if (v) v.remove(); }   // el enlace a la nevera vive ahora en Settings › Visuals
   ws = new WebSocket(`ws://${location.host}`);
   ws.onopen = () => { retry = 500; ws.send("hello"); setStatus(true); };
   ws.onclose = () => { ready = false; setStatus(false); setTimeout(connect, retry); retry = Math.min(4000, retry * 1.6); };
@@ -1130,50 +1131,58 @@ function drawAlerts() {
 function alertClick() { ALERT.dropSeen = ALERT.drop; drawAlerts(); }
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#topAlerts")) alertClick(); });
 function buildSys() {
+  // los ajustes del sistema se reparten en sus secciones de Settings: Audio interface (#sysBox), MIDI (#sysMidiBox),
+  // System (#sysSysBox) y Network (#sysNetBox). Un solo «Apply and restart Freon» por sección, que manda todo lo pendiente
   const box = $("#sysBox"); if (!box || !SYS) return; box.textContent = "";
+  const mbox = $("#sysMidiBox") || el("div"), sbox = $("#sysSysBox") || el("div"), nbox = $("#sysNetBox") || el("div");
+  mbox.textContent = ""; sbox.textContent = ""; nbox.textContent = "";
   const sel = (label, value, pairs, to = box) => { const s = el("select", { "aria-label": label }); pairs.forEach(([v, n]) => s.append(el("option", { value: v }, n))); if (![...s.options].some(o => o.value === String(value))) s.append(el("option", { value }, value + " (not found)")); s.value = String(value); to.append(el("label", { class: "field" }, el("span", { class: "label" }, label), s)); return s; };
-  // lo que casi nunca se toca va plegado en «Advanced»
-  const adv = el("div", { class: "row" });
   const devPairs = (list, none) => [["", "Default"], ...(none ? [["none", "No inputs"]] : []), ...list.map(n => [n, n])];
+  // --- Audio interface
   const a = sel("Audio output", SYS.audio, devPairs(SYS.outs)), i = sel("Audio inputs", SYS.entrada, devPairs(SYS.ins, true));
+  const adv = el("div", { class: "row" });   // lo que casi nunca se toca, plegado
   const b = sel("Buffer", SYS.buffer, [64, 128, 256, 512, 1024, 2048].filter(n => n >= (SYS.minbuf || 64)).map(n => [n, `${n} · ${(1000 * n / SYS.rate).toFixed(1)} ms`]), adv);
   const q = sel("Safety blocks", SYS.bloques, [[2, "2 · lowest delay"], [3, "3 · balanced"], [4, "4 · safest"]], adv);
   const r = sel("Sample rate", SYS.rate, [[44100, "44.1 kHz"], [48000, "48 kHz"]], adv);
-  const c = sel("CPU cores", SYS.nucleos, Array.from({ length: SYS.hw }, (_, k) => [k + 1, k + 1 === SYS.hw ? `${k + 1} · normal` : k === 0 ? "1 · emergency" : String(k + 1)]), adv);
   const o = sel("Interface outputs", SYS.salidas, [[16, "All"], [8, "8"], [6, "6"], [4, "4"], [2, "2"]], adv);
-  // network: own wifi always (normal use) or home wifi (development); it changes at once
-  const net = sel("Network", SYS.red || "casa", [["propia", "Own wifi always (Freon-Machine)"], ["casa", "Home wifi (own wifi only if not found)"]], adv);
   box.append(el("details", { class: "more adv", ...(ui.sysAdv ? { open: "" } : {}), ontoggle: (e) => { ui.sysAdv = e.target.open; } }, el("summary", {}, "Advanced"), adv,
-    el("p", { class: "hint keep" }, "Buffer and Safety blocks: lower = less delay, higher = safer against crackles. CPU cores: how many cores share the sound work; leave it at the normal value, 1 is only an emergency setting if something fails on the Pi (it sounds exactly the same). Interface outputs: how many outputs of the interface Freon opens; with 4 or more the cue goes to 3-4 and channels can go to their own outputs. Network: Freon's own wifi or the home wifi.")));
+    el("p", { class: "hint keep" }, "Buffer: how much sound Freon computes at a time. Safety blocks: how many of those are kept ready in reserve before they reach the speakers, so a moment of extra work on the Pi does not crackle. Total delay = buffer × blocks (shown below as output delay). Lower = plays sooner, higher = safer. Interface outputs: how many outputs of the interface Freon opens; with 4 or more the cue goes to 3-4 and channels can go to their own outputs.")));
+  const nout = Math.max(2, SYS.nout || 2), nin = Math.max(2, SYS.nin || 2), prs = Array.from({ length: nout >> 1 }, (_, k) => [2 * k + 1, `${2 * k + 1}-${2 * k + 2}`]);
+  box.append(el("p", { class: "hint" }, "Outputs and inputs below change at once, no restart:"));
+  const mo = sel("Main output", SYS.principal || 1, prs), co = sel("Cue output", SYS.cue || "auto", [["auto", "Auto (3-4 if free)"], ["no", "None (on the main output)"], ...prs]);
+  const ens = [0, 1, 2, 3].map(q => sel(`Freon input ${q + 1}`, (SYS.ents || [1, 2, 3, 4])[q], [[0, "None"], ...Array.from({ length: nin }, (_, k) => [k + 1, "Interface in " + (k + 1)])]));
+  const live = (k, s) => s.addEventListener("change", () => { sendRaw(`sysroute ${k}=${s.value}`); topMsg("Audio", "routing changed"); });
+  live("principal", mo); live("cue", co); ens.forEach((e, q) => live("ent" + (q + 1), e));
+  // --- System
+  const c = sel("CPU cores", SYS.nucleos, Array.from({ length: SYS.hw }, (_, k) => [k + 1, k + 1 === SYS.hw ? `${k + 1} · normal` : k === 0 ? "1 · emergency" : String(k + 1)]), sbox);
+  sbox.append(el("p", { class: "hint keep" }, "CPU cores: how many cores share the sound work. Leave it at normal; 1 is only an emergency setting if something fails on the Pi (it sounds exactly the same)."));
+  // --- MIDI ports
+  const off = new Set(SYS.midioff), mid = el("div", { class: "scrow" }, el("span", { class: "label" }, "MIDI ports"));
+  [...new Set(SYS.midi)].forEach(n => { const k = keyBtn(n, "", () => { off.has(n) ? off.delete(n) : off.add(n); d(); }); const d = () => k.setAttribute("aria-pressed", String(!off.has(n))); d(); mid.append(k); });
+  if (!SYS.midi.length) mid.append(el("span", { class: "hint" }, "none connected"));
+  mbox.append(mid, el("p", { class: "hint keep" }, "Switch off the ports Freon should not listen to (then Apply)."));
+  // --- Network: wifi (cambia al momento)
+  const net = sel("Wifi", SYS.red || "casa", [["propia", "Own wifi always (Freon-Machine)"], ["casa", "Home wifi (own wifi only if not found)"]], nbox);
   net.addEventListener("change", () => {
     if (!SYS.redOk) { topMsg("Network", "install deploy/wifi-propia.sh on the Pi first"); net.value = SYS.red || "casa"; return; }
     if (!confirm(net.value === "propia" ? "Switch to Freon's own wifi now? Devices on the home wifi will lose this page: join Freon-Machine and open http://10.42.0.1:8080" : "Switch to the home wifi now? Devices on Freon-Machine will lose this page.")) { net.value = SYS.red || "casa"; return; }
     sendRaw(`sysroute red=${net.value}`); SYS.red = net.value; topMsg("Network", "changing… audio reopens by itself in a few seconds");
   });
-  // routing: which outputs of the interface are the main mix and the cue, and which interface input feeds each Freon input
-  const nout = Math.max(2, SYS.nout || 2), nin = Math.max(2, SYS.nin || 2), prs = Array.from({ length: nout >> 1 }, (_, k) => [2 * k + 1, `${2 * k + 1}-${2 * k + 2}`]);
-  box.append(el("p", { class: "hint" }, "Outputs and inputs below change at once, no restart:"));
-  const mo = sel("Main output", SYS.principal || 1, prs), co = sel("Cue output", SYS.cue || "auto", [["auto", "Auto (3-4 if free)"], ["no", "None (on the main output)"], ...prs]);
-  const ens = [0, 1, 2, 3].map(q => sel(`Freon input ${q + 1}`, (SYS.ents || [1, 2, 3, 4])[q], [[0, "None"], ...Array.from({ length: nin }, (_, k) => [k + 1, "Interface in " + (k + 1)])]));
-  // these change at once, without restarting Freon
-  const live = (k, s) => s.addEventListener("change", () => { sendRaw(`sysroute ${k}=${s.value}`); topMsg("System", "routing changed"); });
-  live("principal", mo); live("cue", co); ens.forEach((e, q) => live("ent" + (q + 1), e));
-  const off = new Set(SYS.midioff), mid = el("div", { class: "scrow" }, el("span", { class: "label" }, "MIDI ports"));
-  [...new Set(SYS.midi)].forEach(n => { const k = keyBtn(n, "", () => { off.has(n) ? off.delete(n) : off.add(n); d(); }); const d = () => k.setAttribute("aria-pressed", String(!off.has(n))); d(); mid.append(k); });
-  if (!SYS.midi.length) mid.append(el("span", { class: "hint" }, "none connected"));
-  const apply = confirmKey("Apply and restart Freon", "Sound stops a few seconds. Sure?", () => {
-    sendRaw("sysapply " + [["audio", a.value], ["entrada", i.value], ["buffer", b.value], ["bloques", q.value], ["rate", r.value], ["nucleos", c.value], ["salidas", o.value], ["midioff", [...off].join("|")]].map(([k, v]) => `${k}=${v}`).join("\t"));
-    topMsg("System", "restarting Freon…");
-  });
-  // changes that need a restart: say clearly that they are not applied yet
-  const pend = el("p", { class: "hint", style: "color:var(--led);display:none" }, "Not applied yet: press «Apply and restart Freon», then press it again to confirm.");
-  const markPend = () => { pend.style.display = ""; apply.style.outline = "2px solid var(--led)"; topMsg("System", "press Apply to use the new settings"); };
+  nbox.append(el("p", { class: "hint keep" }, `This page: ${location.host}`));
+  // --- aplicar (reinicia la Freon): un botón en cada sección con cambios pendientes
+  const doApply = () => { sendRaw("sysapply " + [["audio", a.value], ["entrada", i.value], ["buffer", b.value], ["bloques", q.value], ["rate", r.value], ["nucleos", c.value], ["salidas", o.value], ["midioff", [...off].join("|")]].map(([k, v]) => `${k}=${v}`).join("\t")); topMsg("System", "restarting Freon…"); };
+  const pends = [];
+  const applyRow = (to) => { const ap = confirmKey("Apply and restart Freon", "Sound stops a few seconds. Sure?", doApply), pe = el("p", { class: "hint", style: "color:var(--led);display:none" }, "Not applied yet: press «Apply and restart Freon», then press it again to confirm.");
+    pends.push([ap, pe]); to.append(pe, el("div", { class: "scrow" }, ap)); };
+  applyRow(box); applyRow(mbox); applyRow(sbox);
+  const markPend = () => { pends.forEach(([ap, pe]) => { pe.style.display = ""; ap.style.outline = "2px solid var(--led)"; }); topMsg("Settings", "press Apply to use the new settings"); };
   [a, i, b, q, r, c, o].forEach(x => x.addEventListener("change", markPend)); mid.addEventListener("click", markPend);
-  const acts = el("div", { class: "scrow" }, apply, keyBtn("Refresh list", "", () => sendRaw("sys")), confirmKey("Restart Freon", "Sure?", () => sendRaw("sysact restart")));
+  box.append(el("p", { class: "hint keep" }, `Now: ${SYS.cur || "no audio"}${SYS.curIn ? " · in: " + SYS.curIn : ""} · output delay about ${(1000 * SYS.buffer * SYS.bloques / SYS.rate).toFixed(0)} ms`));
+  const acts = el("div", { class: "scrow" }, keyBtn("Refresh list", "", () => sendRaw("sys")), confirmKey("Restart Freon", "Sure?", () => sendRaw("sysact restart")));
   if (SYS.power) acts.append(confirmKey("Power off", "Sure? Needs power cycle", () => sendRaw("sysact poweroff"), "danger"));
+  sbox.append(acts, el("p", { class: "hint", id: "sysStat" }, "…"));
   const warn = SYS.rolled ? "The last change did not work, so the previous settings were restored." : SYS.note === "default" ? "The chosen audio interface was not found: using the default one." : SYS.note === "none" ? "No audio interface: there is no sound until you choose one." : SYS.note === "auto" ? `The chosen interface is not connected: using ${SYS.cur} until it is. To keep this one, choose it in Audio output and apply.` : "";
-  box.append(mid, pend, acts, el("p", { class: "hint keep" }, `Now: ${SYS.cur || "no audio"}${SYS.curIn ? " · in: " + SYS.curIn : ""} · output delay about ${(1000 * SYS.buffer * SYS.bloques / SYS.rate).toFixed(0)} ms`), el("p", { class: "hint", id: "sysStat" }, "…"));
-  if (warn) { box.append(el("p", { class: "hint", style: "color:var(--led)" }, warn)); topMsg("System", warn); }
+  if (warn) { box.append(el("p", { class: "hint", style: "color:var(--led)" }, warn)); topMsg("Audio", warn); }
 }
 function sysStatus(p) {
   { const [, th, x, , pk, note] = p; ALERT.low = th === "lowvolt" || (/^0x/.test(th) && (parseInt(th, 16) & 0x50005) !== 0); ALERT.drop = Number(x) || 0; ALERT.cpu = Number(pk) || 0; ALERT.note = note || "-"; drawAlerts(); }
@@ -1312,10 +1321,11 @@ function buildMem(box) {
     confirmKey("×", "Delete?", () => sendRaw(`mem del ${n}`), "danger"))));
   const hasHome = MEMS.includes("Home");
   const home = el("div", { class: "scrow" },
-    confirmKey(hasHome ? "Set this as Home" : "Save this as Home", hasHome ? "Replace Home?" : "Save Home?", () => sendRaw("home save")),
-    hasHome ? confirmKey("⌂ Go home", "Go home?", () => { sendRaw("home"); topMsg("Home", "loading…"); }) : el("span", { class: "hint" }, "No Home yet"));
-  box.append(el("div", { class: "card", id: "memCard" }, el("h3", {}, "Memories"),
-    el("p", { class: "hint" }, "Home is your starting point: the memory «Home». Go back to it with ↺ Start point at the top, or without a screen: on the LPD8, press CC, then hold pads 1 and 8 together for 2 s (the pads fill up white; all white = done, red = no Home saved)."),
+    el("span", { class: "label" }, "Start point"),
+    confirmKey(hasHome ? "Set this as start point" : "Save this as start point", hasHome ? "Replace it?" : "Save it?", () => sendRaw("home save")),
+    hasHome ? confirmKey("↺ Go to start point", "Go back?", () => { sendRaw("home"); topMsg("Start point", "loading…"); }) : el("span", { class: "hint" }, "No start point yet"));
+  box.append(el("div", { class: "card", id: "memCard" }, el("h2", {}, "Memories", el("span", {}, "snapshots of the whole setup: instruments, mixer, effects…")),
+    el("p", { class: "hint" }, "The start point is the setup you go back to (saved as the memory «Home»). Go back to it with ↺ Start point at the top, or without a screen: on the LPD8, press CC, then hold pads 1 and 8 together for 2 s (the pads fill up white; all white = done, red = no start point saved)."),
     home,
     el("p", { class: "hint" }, "A memory keeps everything: instruments, drums, mixer, effects, combos and macros, sampler and breaks. MIDI settings stay as they are. Loading cuts the notes that are sounding."),
     el("div", { class: "scrow" }, name, save), list));
@@ -1426,13 +1436,20 @@ function buildSet() {
       el("div", { class: "scrow" }, keyBtn("Refresh", "", () => sendRaw("usage")), confirmKey("Reset", "Reset counts?", () => sendRaw("usage reset"), "danger")),
       el("div", { class: "scrow", id: "useList" }, el("span", { class: "hint" }, "…")))];
   sendRaw("usage");
-  // por grupos: sonido y sistema · sesión · MIDI y controladoras · visuales · herramientas
+  // secciones: Audio interface · MIDI · System · Memories · Network · Visuals
   const grp = (t) => el("h2", { class: "setgrp" }, t);
-  box.append(grp("Audio and system"), card("System", "audio interface, MIDI ports and network; nothing here needs a terminal. If a new setting fails, the previous one comes back", el("div", { class: "row", id: "sysBox" }, "Loading…")),
-    card("Stop", "in case something keeps ringing", keyBtn("Stop all notes", "danger", () => sendRaw("panic"))), grp("Session"));
+  const [chCard, notesCard, ctlCard, , kbCard, usedCard] = cards;   // el 4.º es MIDI Learn (learnCard)
+  const vis = buildNev();
+  vis.querySelector("h2").after(el("p", { class: "keep" }, el("a", { href: `http://${location.host}/nevera.html`, target: "_blank", rel: "noopener", class: "vislink" }, `Open the visuals in a new tab ↗  ${location.host}/nevera.html`), el("span", { class: "hint" }, " · on the computer that goes to the projector")));
+  box.append(grp("Audio interface"), card("Audio interface", "nothing here needs a terminal; if a new setting fails, the previous one comes back", el("div", { class: "row", id: "sysBox" }, "Loading…")),
+    grp("MIDI"), card("MIDI ports", "what Freon listens to", el("div", { class: "row", id: "sysMidiBox" }, "Loading…")), chCard, notesCard, ctlCard, learnCard, kbCard,
+    grp("System"), card("System", "the Pi: cores, restart and power, temperature and CPU", el("div", { class: "row", id: "sysSysBox" }, "Loading…")),
+    card("Stop", "in case something keeps ringing", keyBtn("Stop all notes", "danger", () => sendRaw("panic"))), usedCard,
+    grp("Memories"));
   buildMem(box);
-  box.append(card("Online session", "rehearse together: each Freon makes its own sound", ...buildSala()),
-    grp("MIDI and controllers"), ...cards.slice(0, cards.length - 1), grp("Visuals"), buildNev(), grp("Tools"), cards[cards.length - 1]);
+  box.append(grp("Network"), card("Wifi", "where this page and the Pi meet", el("div", { class: "row", id: "sysNetBox" }, "Loading…")),
+    card("Online session", "rehearse together: each Freon makes its own sound", ...buildSala()),
+    grp("Visuals"), vis);
   sendRaw("sys"); sendRaw("sysst"); clearInterval(sysTimer); sysTimer = setInterval(() => { if (!$("#sec_set").hidden || (++sysTick % 2) === 0) sendRaw("sysst"); }, 2000);
 }
 

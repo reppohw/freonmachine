@@ -409,6 +409,8 @@ y la vuelve a abrir en cuanto reaparece.
 
 **Volumen de instrumento:** en cada tira de Mixer de Sub y sintes, junto al Limiter, está el knob Volume del propio instrumento: es el mismo que en Instruments, y al mover uno se mueve el otro. En los sintes se guarda con el preset. El del Sub también va por CC 19 en su canal.
 
+**Settings** (5-12-2026) va por secciones: **Audio interface** (tarjeta, entradas y salidas; lo técnico en «Advanced»), **MIDI** (puertos, canales, notas de batería, controladoras, MIDI Learn y teclado del ordenador), **System** (núcleos, reiniciar y apagar, temperatura y CPU, Stop y Most touched), **Memories** (con el **Start point**, la memoria «Home»), **Network** (wifi y Online session) y **Visuals** (con el enlace para abrir la nevera). **Safety blocks:** cuántos bloques de sonido calculados se guardan de reserva antes de llegar a los altavoces; el retraso total es buffer × bloques.
+
 **Trim de batería:** las tiras Kick, Snare y Drums rest tienen un Trim junto al Limiter, de −24 a +12 dB, para subir o bajar el grupo antes del fader.
 
 **Sidechain:** bombeo. Solo cuenta el golpe del canal fuente (un salto brusco de nivel, aunque el anterior siga sonando): el sonido baja en 1 ms y sube en línea recta durante SC release, hasta 1 s. Para pads, prueba entre 200 y 400 ms según el tempo. SC amount es la profundidad: al 100 %, unos −30 dB.
