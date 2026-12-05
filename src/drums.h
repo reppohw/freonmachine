@@ -563,31 +563,35 @@ public:
 private:
     // ---- Variation: al golpear, cada sonido saca 5 números al azar (−1..1, casi siempre pequeños) y los guarda hasta el
     // siguiente golpe; el sonido que se oye es el del knob más esos desvíos por Variation (así, con Variation a 0, todo queda
-    // como siempre, también lo que ya está sonando). A tope: ±2 semitonos, caída ×0,57..×1,74, timbre ±0,25, filtro ±0,15, ±3 dB
+    // como siempre, también lo que ya está sonando). Curva m = a + 3·a⁴: hasta la mitad es sutil (m 0,7: ±1,4 semitonos, ±2 dB)
+    // y a tope se vuelve loca (m 4: ±8 semitonos, caída de ×0,1 a ×9, timbre y filtro de punta a punta, ±6 dB), y además
+    // los sorteos se van repartiendo por igual en vez de quedarse cerca del centro (más golpes extremos)
     // Mismo orden de golpes = mismos números: el render sale siempre igual
     struct Vr { float st = 0, dec = 0, tim = 0, flt = 0, lvl = 0; };
     float rnd() { rs_ ^= rs_ << 13; rs_ ^= rs_ >> 17; rs_ ^= rs_ << 5; return static_cast<float>(rs_ >> 8) * (1.0f / 16777216.0f); }
     float tri() { return rnd() + rnd() - 1.0f; }   // −1..1, más a menudo cerca de 0
     void roll(int l) {
-        Vr& v = vr_[l];
-        if (lane[static_cast<size_t>(l)].var <= 0.0f) { v = Vr{}; return; }
-        v.st = tri(); v.dec = tri(); v.tim = tri(); v.flt = tri(); v.lvl = tri();
+        Vr& v = vr_[l]; const float a = std::clamp(lane[static_cast<size_t>(l)].var, 0.0f, 1.0f);
+        if (a <= 0.0f) { v = Vr{}; return; }
+        const float u = a * a * a;   // cuánto se acerca al reparto uniforme (solo arriba del todo)
+        const auto d = [&] { const float t = tri(), w = rnd() * 2.0f - 1.0f; return t + (w - t) * u; };
+        v.st = d(); v.dec = d(); v.tim = d(); v.flt = d(); v.lvl = d();
     }
     DrumLane eff(int l) const {
         DrumLane L = lane[static_cast<size_t>(l)];
         const float a = std::clamp(L.var, 0.0f, 1.0f); if (a <= 0.0f) return L;
-        const Vr& v = vr_[l];
-        L.tune += a * 2.0f * v.st;
-        L.decay = std::clamp(L.decay * std::exp2(a * 0.8f * v.dec), 0.0f, 1.0f);
-        L.tone = std::clamp(L.tone + a * 0.25f * v.tim, 0.0f, 1.0f);
-        L.color = std::clamp(L.color + a * 0.25f * v.tim, 0.0f, 1.0f);
-        L.snap = std::clamp(L.snap + a * 0.15f * v.tim, 0.0f, 1.0f);
-        if (std::fabs(L.filt) > 0.02f) L.filt = std::clamp(L.filt + a * 0.15f * v.flt, -1.0f, 1.0f);
-        L.level *= std::pow(10.0f, a * 3.0f * v.lvl / 20.0f);
+        const Vr& v = vr_[l]; const float a2 = a * a, m = a + 3.0f * a2 * a2;
+        L.tune = std::clamp(L.tune + m * 2.0f * v.st, -24.0f, 24.0f);
+        L.decay = std::clamp(L.decay * std::exp2(m * 0.8f * v.dec), 0.0f, 1.0f);
+        L.tone = std::clamp(L.tone + m * 0.25f * v.tim, 0.0f, 1.0f);
+        L.color = std::clamp(L.color + m * 0.25f * v.tim, 0.0f, 1.0f);
+        L.snap = std::clamp(L.snap + m * 0.15f * v.tim, 0.0f, 1.0f);
+        if (std::fabs(L.filt) > 0.02f) L.filt = std::clamp(L.filt + m * 0.15f * v.flt, -1.0f, 1.0f);
+        L.level *= std::pow(10.0f, std::min(m, 2.0f) * 3.0f * v.lvl / 20.0f);
         // DRM: Decay (mando 1) y su afinación (el mando PITCH de cada canal; la caja y el clap no tienen)
-        L.k[0] = std::clamp(L.k[0] + a * 0.12f * v.dec, 0.0f, 1.0f);
+        L.k[0] = std::clamp(L.k[0] + m * 0.12f * v.dec, 0.0f, 1.0f);
         static const int kPit[8] = {1, -1, -1, 1, 1, 6, 6, 1};
-        if (kPit[l] >= 0) L.k[kPit[l]] = std::clamp(L.k[kPit[l]] + a * 0.08f * v.st, 0.0f, 1.0f);
+        if (kPit[l] >= 0) L.k[kPit[l]] = std::clamp(L.k[kPit[l]] + m * 0.08f * v.st, 0.0f, 1.0f);
         return L;
     }
     Vr vr_[8]; uint32_t rs_ = 0x9e3779b9u;
