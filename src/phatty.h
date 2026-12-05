@@ -57,7 +57,7 @@ public:
     void prepare(float s) {
         sr_ = s; srOs_ = 2.0f * s; lad_.sr = dvl_.sr = srOs_; lad_.reset(); dvl_.reset(); dec_.setup(sr_); fenv_.sr = aenv_.sr = sr_;
         for (Smoother* m : {&sCut_, &sRes_, &sVol_, &sOl_}) m->setup(sr_, 6.0f);
-        sCut_.y = p.cutoff; sRes_.y = p.reso; sVol_.y = p.volume; sOl_.y = p.overload; held_ = 0;
+        sCut_.y = p.cutoff; sRes_.y = p.reso; sVol_.y = p.volume; sOl_.y = p.overload; held_ = 0; envK_ = 1.0f - std::exp(-1.0f / (0.0008f * sr_)); feS_ = aeS_ = 0;
     }
     void noteOn(int note, int vel) {
         const bool legato = held_ > 0 && aenv_.active();
@@ -81,7 +81,10 @@ public:
             semi_ += (target_ - semi_) * gl;
             // LFO y fuente de modulación (−1…1)
             lfo_ += lfoInc; if (lfo_ >= 1.0f) { lfo_ -= 1.0f; shVal_ = noise_.next(); }
-            const float fe = fenv_.process(p.fA, p.fD, p.fS, p.fR), ae = aenv_.process(p.A, p.D, p.S, p.R);
+            // las envolventes pasan por un suavizado de ~1 ms, como la curva de un circuito real: al empezar cada nota la subida no hace
+            // esquina (esa esquina sonaba a click en los graves, comparado con el Slim Phatty de Jorge, 6-12-2026)
+            feS_ += (fenv_.process(p.fA, p.fD, p.fS, p.fR) - feS_) * envK_; aeS_ += (aenv_.process(p.A, p.D, p.S, p.R) - aeS_) * envK_;
+            const float fe = feS_, ae = aeS_;
             float src = 0;
             switch (p.modSrc) {
                 case 0: src = 4.0f * std::fabs(lfo_ - 0.5f) - 1.0f; break;   // triángulo
@@ -132,7 +135,7 @@ private:
     void remove(int note) { int j = 0; for (int i = 0; i < held_; ++i) if (stack_[i] != note) stack_[j++] = stack_[i]; held_ = j; }
     float sr_ = 48000.0f, srOs_ = 96000.0f, ph1_ = 0, ph2_ = 0.37f, lfo_ = 0, shVal_ = 0, o2last_ = 0;
     float semi_ = 36.0f, target_ = 36.0f, vel_ = 0.8f, n1K_ = -1e9f, n2K_ = -1e9f, f1K_ = 0, f2K_ = 0, octK_ = -1e9f, cutK_ = -1, resK_ = -1;
-    float hpX_ = 0, hpY_ = 0; bool played_ = false; int stack_[16] = {}, held_ = 0;
+    float hpX_ = 0, hpY_ = 0, feS_ = 0, aeS_ = 0, envK_ = 0.03f; bool played_ = false; int stack_[16] = {}, held_ = 0;
     PhattyLadder lad_; DVLadder dvl_; bool dvK_ = false; Decim2 dec_; Env fenv_, aenv_; Noise noise_; Smoother sCut_, sRes_, sVol_, sOl_;
 };
 
