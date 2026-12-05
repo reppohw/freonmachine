@@ -106,6 +106,16 @@ body.learning [data-k] * { pointer-events: none; }
 body.learning [data-k].armed { outline: 2px solid var(--oled); animation: learnBlink 0.7s steps(2) infinite; }
 @keyframes learnBlink { 50% { outline-color: transparent; } }
 #learnKey[aria-pressed="true"] { border-color: var(--oled); color: var(--oled); }
+#tabs { flex: 1 1 auto; }
+#homeKey { margin-left: auto; }   /* fuera del menú: a la derecha, con MIDI Learn y Rec */
+details.more { margin-top: 6px; }
+details.more > summary { cursor: pointer; color: var(--dim, #888); font-size: 12px; list-style: none; user-select: none; }
+details.more > summary::before { content: "ⓘ "; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.mixmore { margin: 0 0 8px; } details.mixmore > summary::before { content: "☰ "; }
+.mixshow { flex-wrap: wrap; margin: 6px 0; }
+.dvar { align-items: center; gap: 12px; margin: 6px 0 10px; }
+.setgrp { grid-column: 1 / -1; margin: 22px 0 6px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim, #888); }
 .lrnrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #2a2a2a; }
 .lrnrow .lrn-cc { font-variant-numeric: tabular-nums; min-width: 92px; color: var(--muted); }
 .lrnrow .lrn-t { flex: 1 1 180px; }
@@ -293,6 +303,15 @@ h2 span { font-size: 11px; letter-spacing: 0.08em; color: var(--dim); text-trans
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } kids.forEach(k => e.append(k)); return e; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// Textos de ayuda: plegados en «More info» (los de estado, cortos o marcados «keep» se quedan a la vista). Varios seguidos van juntos
+function foldHint(p) {
+  if (p.closest("details.more") || p.classList.contains("keep") || p.id || p.getAttribute("style") || p.querySelector("[id]") || p.textContent.length < 90) return;
+  const prev = p.previousElementSibling;
+  if (prev && prev.matches("details.more.auto")) { prev.append(p); return; }
+  const d = el("details", { class: "more auto" }, el("summary", {}, "More info")); p.replaceWith(d); d.append(p);
+}
+new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches("p.hint")) foldHint(n); else n.querySelectorAll("p.hint").forEach(foldHint); } })
+  .observe(document.documentElement, { childList: true, subtree: true });
 let SPEC = null, ST = {}, FILES = { samples: [], breaks: [], facSamples: [], facBreaks: [] }, ws = null, ready = false, retry = 500;
 const WAVES = {}, LIVE = { slice: -1, head: 0, vgr: 0, rec: 0, recSec: 0, f0: 0, grains: [], seg: [] };
 const pending = new Map();
@@ -517,13 +536,13 @@ function oledIdle(ti) {
 }
 const DR = { tune: ["Pitch", -12, 12, 0.01, "t", 0], decay: ["Decay", 0, 1, 0.01, "p", 0.5], snap: ["Snap", 0, 1, 0.01, "p", 0.5], filt: ["Filter", -1, 1, 0.01, "d", 0], reso: ["Reso", 0, 1, 0.01, "p", 0.2],
   sweep: ["Sweep", 0, 1, 0.01, "p", 0.5], level: ["Level", 0, 1, 0.01, "p", 0.8], pan: ["Pan", -1, 1, 0.02, "o", 0], vel: ["Velocity", 0, 1, 0.01, "p", 0.8],
-  tone: ["Tone", 0, 1, 0.01, "p", 0.5], color: ["Color", 0, 1, 0.01, "p", 0.5], shape: ["Shape", 0, 1, 0.01, "p", 0.5], contour: ["Contour", 0, 1, 0.01, "p", 0.5], drive: ["Drive", 0, 1, 0.01, "p", 0], var: ["Variation", 0, 1, 0.01, "p", 0] };
+  tone: ["Tone", 0, 1, 0.01, "p", 0.5], color: ["Color", 0, 1, 0.01, "p", 0.5], shape: ["Shape", 0, 1, 0.01, "p", 0.5], contour: ["Contour", 0, 1, 0.01, "p", 0.5], drive: ["Drive", 0, 1, 0.01, "p", 0] };
 // los 8 knobs de cada sonido según el kit (como en la controladora) y la fila extra: Pan y uno más
 // Filter y Reso siempre contiguos (knobs 7 y 8), en todos los kits
 const DSLOTS = { pl: ["level", "tune", "decay", "tone", "snap", "sweep", "filt", "reso"], cy: ["level", "tune", "decay", "color", "shape", "sweep", "filt", "reso"], rc: ["level", "tune", "decay", "vel", "snap", "sweep", "filt", "reso"] };
 const FMLBL = { color: "FM", shape: "Ratio", contour: "FM decay", snap: "Noise" };
-const DROWS_FOR = (kit) => { if (kit === 0) return ["level", "tune", "decay", "tone", "snap", "pan", "var", "drive"].map(f => [f, ...DR[f]]);   // 808: sin Sweep, filtro ni Velocity
-  const s = kit <= 1 ? DSLOTS.pl : kit === 2 ? DSLOTS.cy : DSLOTS.rc, x = kit <= 1 ? ["vel", "pan", "var", "drive"] : kit === 2 ? ["contour", "snap", "vel", "pan", "var", "drive"] : ["pan", "var", "drive"]; return [...s, ...x].map(f => { const r = [f, ...DR[f]]; if (kit === 2 && FMLBL[f]) r[1] = FMLBL[f]; return r; }); };
+const DROWS_FOR = (kit) => { if (kit === 0) return ["level", "tune", "decay", "tone", "snap", "pan", "drive"].map(f => [f, ...DR[f]]);   // 808: sin Sweep, filtro ni Velocity
+  const s = kit <= 1 ? DSLOTS.pl : kit === 2 ? DSLOTS.cy : DSLOTS.rc, x = kit <= 1 ? ["vel", "pan", "drive"] : kit === 2 ? ["contour", "snap", "vel", "pan", "drive"] : ["pan", "drive"]; return [...s, ...x].map(f => { const r = [f, ...DR[f]]; if (kit === 2 && FMLBL[f]) r[1] = FMLBL[f]; return r; }); };
 const DORDER = [0, 1, 5, 6, 2, 3, 4, 7];
 // kit DRM (Vermona DRM1): cada sonido es un canal de la DRM con sus 7 mandos, con los nombres del panel
 const DRM_NAME = ["KICK", "SNARE", "CLAP", "MULTI", "DRUM 1", "HI HAT 1", "HI HAT 2", "DRUM 2"];
@@ -547,6 +566,10 @@ function buildInst() {
     p.o1 = el("span", { class: "o1" }); p.o2 = el("span", { class: "o2 dim" });
     card.append(el("div", { class: "screen", "aria-live": "polite" }, p.o1, p.o2));
     if (ti === 0) {
+      // Variation: un mando para toda la batería; el bombo puede quedarse fuera
+      const vr = el("div", { class: "knobs dvar" }); kn(vr, "d.var", "Variation", 0, 1, 0.01, PCT, 0);
+      vr.append(toggleKey("d.varKick", "Kick too", (v) => oled(0, "Variation", v ? "the kick varies too" : "the kick stays the same")), el("span", { class: "hint keep" }, "Every hit a bit different: pitch, decay, tone, filter and level at random. Subtle up to half way, wild at the top."));
+      card.append(vr);
       const g = el("div", { class: "dgrid" });
       g.append(el("span", { class: "rl" }, "Sound"));
       p.lanes = [];
@@ -559,7 +582,7 @@ function buildInst() {
           g.append(el("span", { class: "rl" }, String(r + 1)));
           DORDER.forEach(l => specKnob(g, `d.l${l}.k${r}`, { l: DRM_LBL[l][r], min: 0, max: 1, step: 0.01, def: DRM_DEF[l][r], fmt: "p" }, (a, b) => oled(0, `${DRM_NAME[l]} · ${DRM_LBL[l][r]}`, b), "sm"));
         }
-        [["level", "Volume", 0, 1, 0.01, "p", 0.75], ["pan", "Pan", -1, 1, 0.02, "o", 0], ["var", "Variation", 0, 1, 0.01, "p", 0]].forEach(([f, rl, mi, ma, st, fm, def]) => {
+        [["level", "Volume", 0, 1, 0.01, "p", 0.75], ["pan", "Pan", -1, 1, 0.02, "o", 0] ].forEach(([f, rl, mi, ma, st, fm, def]) => {
           g.append(el("span", { class: "rl" }, rl));
           DORDER.forEach(l => specKnob(g, `d.l${l}.${f}`, { l: rl, min: mi, max: ma, step: st, def, fmt: fm }, (a, b) => oled(0, `${DRM_NAME[l]} · ${rl}`, b), "sm nolab"));
         });
@@ -568,11 +591,9 @@ function buildInst() {
         g.append(el("span", { class: "rl" }, rl));
         ORD.forEach(l => specKnob(g, `d.l${l}.${f}`, { l: rl, min: mi, max: ma, step: st, def, fmt: fm }, (a, b) => oled(0, `${lname(l)} · ${rl}`, b), "sm nolab"));
       });
-      g.append(el("span", { class: "rl" }, "Reset"));
-      ORD.forEach(l => g.append(confirmKey("Reset", "Sure?", () => { sendRaw(`drreset ${l}`); oled(0, lname(l), "reset"); }, "lh")));
       g.append(el("span", { class: "rl" }, "Channel"));
       ORD.forEach(l => g.append(selK(`d.l${l}.out`, [[0, "Kick"], [1, "Snare"], [2, "Rest"]], `Mixer channel for ${SPEC.lanes[l]}`)));
-      card.append(g, el("p", { class: "hint" }, "Same position, same job on every kit: Level, Pitch, Decay, timbre, attack, Sweep, Filter, Reso. 808 and 909: Tone = the TONE knob, or brightness on hats and clap; Snap = attack on kick, tom and rim, snappy on the snare, noise on the hats, number of hands on the clap; Sweep = pitch sweep on kick and tom, falling filter on hats, spacing between hands on the clap. FM kit: FM = amount of modulation, Ratio = modulator ratio, Sweep = pitch sweep (filter on hats), FM decay = how long the FM lasts, Noise = noise on top (from the middle upwards, except on the snare). On the FM clap: FM = tone, Ratio = hands, FM decay = spacing. Filter: left = low-pass, right = high-pass. Velocity: how much hit strength changes volume and brightness. Drive: soft saturation per sound (more harmonics, it cuts through small speakers). Variation: every hit comes out slightly different (pitch, decay, tone, filter and level at random), for living, IDM-style drums; 0 = every hit the same. 909 with your own samples: put ch.wav, oh.wav and ride.wav in the samples/909 folder and the 909 plays them instead of its synthesized cymbals."));
+      card.append(g, el("p", { class: "hint" }, "Same position, same job on every kit: Level, Pitch, Decay, timbre, attack, Sweep, Filter, Reso. 808 and 909: Tone = the TONE knob, or brightness on hats and clap; Snap = attack on kick, tom and rim, snappy on the snare, noise on the hats, number of hands on the clap; Sweep = pitch sweep on kick and tom, falling filter on hats, spacing between hands on the clap. FM kit: FM = amount of modulation, Ratio = modulator ratio, Sweep = pitch sweep (filter on hats), FM decay = how long the FM lasts, Noise = noise on top (from the middle upwards, except on the snare). On the FM clap: FM = tone, Ratio = hands, FM decay = spacing. Filter: left = low-pass, right = high-pass. Velocity: how much hit strength changes volume and brightness. Drive: soft saturation per sound (more harmonics, it cuts through small speakers). 909 with your own samples: put ch.wav, oh.wav and ride.wav in the samples/909 folder and the 909 plays them instead of its synthesized cymbals."));
       if (k808) card.append(el("p", { class: "hint" }, `808: no Sweep, Filter or Velocity (every hit plays the same). One hi-hat: note ${ST["d.l5.note"]} plays it closed, note ${ST["d.l6.note"]} open; same sound, the open one plays as if Decay were 30 % higher. Snap below 30 % also softens the attack. Clap: Pitch moves its tone, Snap = how hard the hands hit against the room.`));
       if (drm) card.append(el("p", { class: "hint" }, "DRM (Vermona DRM1 MKIII emulation): each sound is a DRM channel with its own panel controls. Hi-hats have two notes, like the DRM: HI HAT 1 = its note closed, note + 2 open; HI HAT 2 = its note open, note + 2 closed. Velocity has no effect (the DRM's TRIG plays at 75 %)."));
     } else {
@@ -796,7 +817,7 @@ function liveStatus(p) {
 const mixUI = { meters: [], grRead: null, tempo: null };
 const DIST = ["Fuzz", "Bitcrusher"];
 // envíos que se ofrecen (A reverb, B delay); C y D siguen en el motor, ocultos. Si alguno oculto tiene señal, se enseña
-function nSends() { const n = SPEC.sends || 4; for (let f = 3; f >= n; f--) if (Object.keys(ST).some(k => /^[cg]\d+\.s\d$/.test(k) && k.endsWith("s" + f) && ST[k] > 0.001)) return f + 1; return n; }
+function nSends() { return SPEC.sends || 2; }   // envíos A y B (C y D ocultos y apagados)
 function chName(i) { if (i >= 4 && i <= 6) { const t = i - 3; return `T${t} · ${SPEC.engines[ST[`t${t + 1}.eng`]].name}`; } return SPEC.channels[i]; }
 function chSub(i) { return i < 3 ? "Drums" : i === 3 ? "Sub" : i <= 6 ? "Synth" : i <= 10 ? "Live" : (i - 11 < SPEC.ins ? "Input" : "No input"); }
 function vfader(k, label) {
@@ -812,20 +833,18 @@ function msBtn(k, label, cls) {
 function meterEl() { const m = el("div", { class: "meter", "aria-hidden": "true" }, el("i")); mixUI.meters.push(m.firstChild); return m; }
 function stripEl(id, title, sub, grp, cls) {
   const P = id + ".", sk = () => el("div", { class: "sk" });
-  const scPairs = [[-1, "No sidechain"]].concat(SPEC.channels.map((n, i) => [i, "SC ← " + chName(i)]));
   const s = el("div", { class: "strip " + (cls || "") }, el("div", { class: "sname" }, el("span", {}, sub), el("b", { title }, title)));
   s.append(confirmKey("Reset", "Sure?", () => { sendRaw(`mixreset ${id}`); topMsg(title, "reset"); }, "rst"));
   const outs = (grp ? [[0, "→ Master"]] : [[0, "→ Master"], [1, "→ Group A"], [2, "→ Group B"]]);
   for (let pr = 1; 2 * pr + 1 < SPEC.outs && pr <= 7; pr++) outs.push([2 + pr, `→ Out ${2 * pr + 1}-${2 * pr + 2}`]);
   s.append(selK(P + "out", outs, "Output"));
-  s.append(el("div", { class: "sec" }, "Distortion"), selK(P + "dtype", DIST.map((n, i) => [i, n]), "Distortion type"));
-  let a = sk(); kn(a, P + "drive", "Drive", 0, 1, 0.01, PCT, 0, "sm"); kn(a, P + "dtone", "Tone", 0, 1, 0.01, PCT, 1, "sm"); kn(a, P + "dmix", "Mix", 0, 1, 0.01, PCT, 1, "sm"); s.append(a);
-  a = sk();
+  // distorsión, limitador y sidechain por canal: ocultos (5-12-2026, para quitarlos más adelante; el motor los deja apagados)
+  let a = sk();
   if (grp) { s.append(el("div", { class: "sec" }, "Filter")); kn(a, P + "filt", "Filter", -1, 1, 0.01, djf, 0, "sm"); kn(a, P + "res", "Reso", 0.7, 15, 0.1, (v) => v.toFixed(1), 1.4, "sm"); }
   else { s.append(el("div", { class: "sec" }, "EQ")); kn(a, P + "high", "High", -15, 15, 0.5, dbf, 0, "sm"); kn(a, P + "mid", "Mid", -15, 15, 0.5, dbf, 0, "sm"); kn(a, P + "low", "Low", -15, 15, 0.5, dbf, 0, "sm"); }
   kn(a, P + "pan", "Pan", -1, 1, 0.02, panf, 0, "sm"); s.append(a);
   s.append(el("div", { class: "sec" }, "Dynamics"));
-  a = sk(); kn(a, P + "lim", "Limiter", -24, 0, 0.5, limf, 0, "sm");
+  a = sk();
   // Gain de la tira (±24 dB): batería, Sub, sintes y sampler. El Volume de los instrumentos se queda en Instruments
   // (al 75 % = la mezcla de partida); los lives usan su propio Level como ganancia
   const chI = /^c(\d+)$/.exec(id) ? Number(id.slice(1)) : -1;
@@ -835,8 +854,7 @@ function stripEl(id, title, sub, grp, cls) {
   else if (chI === 10) kn(a, "voz.23", "Gain", 0, 1.5, 0.01, PCT, 0.9, "sm");
   if (/^g\d$/.test(id)) kn(a, P + "crush", "Crush", 0, 1, 0.01, PCT, 0, "sm");   // compresión en paralelo de lo que entra en el grupo (p. ej. la batería)
   if (chI >= 0) kn(a, P + "punch", "Punch", -1, 1, 0.01, (v) => (Math.abs(v) < 0.01 ? "0" : (v > 0 ? "+" : "") + Math.round(v * 100) + "%"), 0, "sm");   // transient shaper: + más golpe, − más suave
-  s.append(a, selK(P + "sc", scPairs, "Sidechain"));
-  a = sk(); kn(a, P + "scAmt", "SC amount", 0, 1, 0.01, PCT, 0.5, "sm"); kn(a, P + "scRel", "SC release", 0.02, 1, 0.01, (v) => Math.round(v * 1000) + " ms", 0.25, "sm"); s.append(a);
+  s.append(a);
   s.append(el("div", { class: "sec" }, "Sends"));
   a = sk(); for (let f = 0; f < nSends(); f++) kn(a, P + "s" + f, "Send " + "ABCD"[f], 0, 1, 0.01, PCT, 0, "sm"); s.append(a);
   const fd = vfader(P + "lvl", `Volume of ${title}`);
@@ -861,11 +879,28 @@ function buildSnaps() {
   sv.setAttribute("aria-pressed", String(ui.snapSaving));
   box.append(sv, toggleKey("solo.mode", "Solo X-OR", (v) => topMsg("Solo", v ? "exclusive: one at a time (X-OR)" : "latch: solos add up")), confirmKey("Reset mixer", "Sure?", () => { sendRaw("mixreset all"); topMsg("Mixer", "reset"); setTimeout(buildMix, 200); }, "danger"));
 }
+// canales que no se ven en el mezclador (se guarda en la Freon: vale para todas las pantallas)
+function mixHidden() { return new Set(String(ST["ui.mixHide"] || "").split(",").filter(x => x !== "").map(Number)); }
+function buildMixShow() {
+  const box = el("div", { class: "scrow mixshow" }, el("span", { class: "label" }, "Show"));
+  const hid = mixHidden();
+  for (let i = 0; i < 15; i++) {
+    const b = keyBtn(chName(i), "", () => {
+      const h = mixHidden(); h.has(i) ? h.delete(i) : h.add(i);
+      const v = [...h].sort((x, y) => x - y).join(","); ST["ui.mixHide"] = v; sendRaw(`sset ui.mixHide ${v}`); buildMix();
+    });
+    b.setAttribute("aria-pressed", String(!hid.has(i))); box.append(b);
+  }
+  return el("details", { class: "more mixmore", ...(ui.mixShowOpen ? { open: "" } : {}) , ontoggle: (e) => { ui.mixShowOpen = e.target.open; } }, el("summary", {}, "Channels"), box, el("p", { class: "hint keep" }, "Hidden channels still sound: they are only out of sight."));
+}
 function buildMix() {
   const box = $("#mixStrips"); box.textContent = ""; mixUI.meters = [];
   const unit = (title, cls = "") => { const r = el("div", { class: "units" }); box.append(el("div", { class: "unit" + (cls ? " " + cls : "") }, el("span", { class: "label" }, title), r)); return r; };
+  let ms = $("#mixShow"); if (!ms) { ms = el("div", { id: "mixShow" }); box.before(ms); } ms.textContent = ""; ms.append(buildMixShow());   // encima de los canales
   const u1 = unit("Drums, sub and synths"), u2 = unit("Live and inputs"), u3 = unit("Groups"), uM = unit("Master", "mst");
+  const hid = mixHidden();
   for (let i = 0; i < 15; i++) {
+    if (hid.has(i)) continue;   // oculto desde «Channels»: sigue sonando, solo no se ve
     (i < 7 ? u1 : u2).append(stripEl(`c${i}`, chName(i), chSub(i), false, i >= 11 && i - 11 >= SPEC.ins ? "dim" : ""));
   }
   for (let g = 0; g < 2; g++) u3.append(stripEl(`g${g}`, g ? "B" : "A", "Group", true));
@@ -1096,16 +1131,20 @@ function alertClick() { ALERT.dropSeen = ALERT.drop; drawAlerts(); }
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#topAlerts")) alertClick(); });
 function buildSys() {
   const box = $("#sysBox"); if (!box || !SYS) return; box.textContent = "";
-  const sel = (label, value, pairs) => { const s = el("select", { "aria-label": label }); pairs.forEach(([v, n]) => s.append(el("option", { value: v }, n))); if (![...s.options].some(o => o.value === String(value))) s.append(el("option", { value }, value + " (not found)")); s.value = String(value); box.append(el("label", { class: "field" }, el("span", { class: "label" }, label), s)); return s; };
+  const sel = (label, value, pairs, to = box) => { const s = el("select", { "aria-label": label }); pairs.forEach(([v, n]) => s.append(el("option", { value: v }, n))); if (![...s.options].some(o => o.value === String(value))) s.append(el("option", { value }, value + " (not found)")); s.value = String(value); to.append(el("label", { class: "field" }, el("span", { class: "label" }, label), s)); return s; };
+  // lo que casi nunca se toca va plegado en «Advanced»
+  const adv = el("div", { class: "row" });
   const devPairs = (list, none) => [["", "Default"], ...(none ? [["none", "No inputs"]] : []), ...list.map(n => [n, n])];
   const a = sel("Audio output", SYS.audio, devPairs(SYS.outs)), i = sel("Audio inputs", SYS.entrada, devPairs(SYS.ins, true));
-  const b = sel("Buffer", SYS.buffer, [64, 128, 256, 512, 1024, 2048].filter(n => n >= (SYS.minbuf || 64)).map(n => [n, `${n} · ${(1000 * n / SYS.rate).toFixed(1)} ms`]));
-  const q = sel("Safety blocks", SYS.bloques, [[2, "2 · lowest delay"], [3, "3 · balanced"], [4, "4 · safest"]]);
-  const r = sel("Sample rate", SYS.rate, [[44100, "44.1 kHz"], [48000, "48 kHz"]]);
-  const c = sel("CPU cores", SYS.nucleos, Array.from({ length: SYS.hw }, (_, k) => [k + 1, String(k + 1)]));
-  const o = sel("Outputs", SYS.salidas, [[16, "All"], [8, "8"], [6, "6"], [4, "4"], [2, "2"]]);
+  const b = sel("Buffer", SYS.buffer, [64, 128, 256, 512, 1024, 2048].filter(n => n >= (SYS.minbuf || 64)).map(n => [n, `${n} · ${(1000 * n / SYS.rate).toFixed(1)} ms`]), adv);
+  const q = sel("Safety blocks", SYS.bloques, [[2, "2 · lowest delay"], [3, "3 · balanced"], [4, "4 · safest"]], adv);
+  const r = sel("Sample rate", SYS.rate, [[44100, "44.1 kHz"], [48000, "48 kHz"]], adv);
+  const c = sel("CPU cores", SYS.nucleos, Array.from({ length: SYS.hw }, (_, k) => [k + 1, k + 1 === SYS.hw ? `${k + 1} · normal` : k === 0 ? "1 · emergency" : String(k + 1)]), adv);
+  const o = sel("Interface outputs", SYS.salidas, [[16, "All"], [8, "8"], [6, "6"], [4, "4"], [2, "2"]], adv);
   // network: own wifi always (normal use) or home wifi (development); it changes at once
-  const net = sel("Network", SYS.red || "casa", [["propia", "Own wifi always (Freon-Machine)"], ["casa", "Home wifi (own wifi only if not found)"]]);
+  const net = sel("Network", SYS.red || "casa", [["propia", "Own wifi always (Freon-Machine)"], ["casa", "Home wifi (own wifi only if not found)"]], adv);
+  box.append(el("details", { class: "more adv", ...(ui.sysAdv ? { open: "" } : {}), ontoggle: (e) => { ui.sysAdv = e.target.open; } }, el("summary", {}, "Advanced"), adv,
+    el("p", { class: "hint keep" }, "Buffer and Safety blocks: lower = less delay, higher = safer against crackles. CPU cores: how many cores share the sound work; leave it at the normal value, 1 is only an emergency setting if something fails on the Pi (it sounds exactly the same). Interface outputs: how many outputs of the interface Freon opens; with 4 or more the cue goes to 3-4 and channels can go to their own outputs. Network: Freon's own wifi or the home wifi.")));
   net.addEventListener("change", () => {
     if (!SYS.redOk) { topMsg("Network", "install deploy/wifi-propia.sh on the Pi first"); net.value = SYS.red || "casa"; return; }
     if (!confirm(net.value === "propia" ? "Switch to Freon's own wifi now? Devices on the home wifi will lose this page: join Freon-Machine and open http://10.42.0.1:8080" : "Switch to the home wifi now? Devices on Freon-Machine will lose this page.")) { net.value = SYS.red || "casa"; return; }
@@ -1133,7 +1172,7 @@ function buildSys() {
   const acts = el("div", { class: "scrow" }, apply, keyBtn("Refresh list", "", () => sendRaw("sys")), confirmKey("Restart Freon", "Sure?", () => sendRaw("sysact restart")));
   if (SYS.power) acts.append(confirmKey("Power off", "Sure? Needs power cycle", () => sendRaw("sysact poweroff"), "danger"));
   const warn = SYS.rolled ? "The last change did not work, so the previous settings were restored." : SYS.note === "default" ? "The chosen audio interface was not found: using the default one." : SYS.note === "none" ? "No audio interface: there is no sound until you choose one." : SYS.note === "auto" ? `The chosen interface is not connected: using ${SYS.cur} until it is. To keep this one, choose it in Audio output and apply.` : "";
-  box.append(mid, pend, acts, el("p", { class: "hint" }, `Now: ${SYS.cur || "no audio"}${SYS.curIn ? " · in: " + SYS.curIn : ""} · output delay about ${(1000 * SYS.buffer * SYS.bloques / SYS.rate).toFixed(0)} ms`), el("p", { class: "hint", id: "sysStat" }, "…"));
+  box.append(mid, pend, acts, el("p", { class: "hint keep" }, `Now: ${SYS.cur || "no audio"}${SYS.curIn ? " · in: " + SYS.curIn : ""} · output delay about ${(1000 * SYS.buffer * SYS.bloques / SYS.rate).toFixed(0)} ms`), el("p", { class: "hint", id: "sysStat" }, "…"));
   if (warn) { box.append(el("p", { class: "hint", style: "color:var(--led)" }, warn)); topMsg("System", warn); }
 }
 function sysStatus(p) {
@@ -1276,7 +1315,7 @@ function buildMem(box) {
     confirmKey(hasHome ? "Set this as Home" : "Save this as Home", hasHome ? "Replace Home?" : "Save Home?", () => sendRaw("home save")),
     hasHome ? confirmKey("⌂ Go home", "Go home?", () => { sendRaw("home"); topMsg("Home", "loading…"); }) : el("span", { class: "hint" }, "No Home yet"));
   box.append(el("div", { class: "card", id: "memCard" }, el("h3", {}, "Memories"),
-    el("p", { class: "hint" }, "Home is your starting point: the memory «Home». Go back to it from ⌂ Home at the top, or without a screen: on the LPD8, press CC, then hold pads 1 and 8 together for 2 s (the pads fill up white; all white = done, red = no Home saved)."),
+    el("p", { class: "hint" }, "Home is your starting point: the memory «Home». Go back to it with ↺ Start point at the top, or without a screen: on the LPD8, press CC, then hold pads 1 and 8 together for 2 s (the pads fill up white; all white = done, red = no Home saved)."),
     home,
     el("p", { class: "hint" }, "A memory keeps everything: instruments, drums, mixer, effects, combos and macros, sampler and breaks. MIDI settings stay as they are. Loading cuts the notes that are sounding."),
     el("div", { class: "scrow" }, name, save), list));
@@ -1344,7 +1383,6 @@ function drawLearnList() {
 new MutationObserver(() => { if (LEARN.on || LEARN.maps.length) { cancelAnimationFrame(markLearn._r); markLearn._r = requestAnimationFrame(markLearn); } }).observe(document.body, { childList: true, subtree: true });
 function buildSet() {
   const box = $("#setBox"); box.textContent = "";
-  buildMem(box);
   const chRow = el("div", { class: "row" });
   for (let ti = 0; ti < 4; ti++) chRow.append(chSelect(`t${ti + 1}.ch`, `${TL[ti]} · ${TN[ti]}`));
   [["samp", "Sampler"], ["brk", "Breaks"], ["gran", "Granular"], ["voz", "Voice"]].forEach(([m, n]) => chRow.append(chSelect(m + ".ch", n)));
@@ -1369,29 +1407,32 @@ function buildSet() {
   ctlRow.append(el("label", { class: "field" }, el("span", { class: "label" }, "Akai LPD8"), confirmKey("Program LPD8", "Sure?", () => { sendRaw("lpdprog"); topMsg("LPD8", "writing its 4 programs…"); })));
   const lrnBox = el("div", { id: "learnList" });
   queueMicrotask(drawLearnList);
-  box.append(
-    card("Online session", "rehearse together: each Freon makes its own sound", ...buildSala()),
-    card("MIDI Learn", "your own assignments on top of the fixed map: press MIDI Learn at the top, click a knob or button, move a control", lrnBox,
-      el("p", { class: "hint" }, "Synth knobs are stored by position (e.g. T1 · knob 3 of the layer), so they keep working when you change engine. They are saved apart from presets and memories. If one replaces a fixed control, yours wins. Min and max narrow the range the control moves (in %). The Launch Control XL3 is not used for learning.")),
-    card("MIDI channels", "set the same ones you use on the Oxi", chRow),
+  const learnCard = card("MIDI Learn", "your own assignments on top of the fixed map: press MIDI Learn at the top, click a knob or button, move a control", lrnBox,
+      el("p", { class: "hint" }, "Synth knobs are stored by position (e.g. T1 · knob 3 of the layer), so they keep working when you change engine. They are saved apart from presets and memories. If one replaces a fixed control, yours wins. Min and max narrow the range the control moves (in %). The Launch Control XL3 is not used for learning."));
+  const cards = [card("MIDI channels", "set the same ones you use on the Oxi", chRow),
     card("Drum notes", "the note the Oxi sends for each sound", notes),
     card("Controllers", "knobs, buttons and lights over MIDI: everything can be played without a screen", ctlRow,
       el("p", { class: "hint" }, "Synths (on each track’s channel): CC 16–31 = the 16 controller knobs shown on each engine (top row: cutoff, resonance, env amount, A, B, C, D, volume; bottom row: filter and amp envelopes), CC 40–63 = the rest in on-screen order, CC 102–109 = engine buttons (press = on/off), CC 110 = shift. Program change 0–7 = engine, 10–17 = load preset 1–8 (with shift held: save)."),
       el("p", { class: "hint" }, "Drums (drum channel): CC 16–79 = 8 knobs × 8 sounds, columns in on-screen order (knob k of column c = CC 16 + 8·k + c; the 8 knobs of each kit in on-screen order), CC 80–87 = pan, CC 88–95 = the kit’s extra knob (Velocity on 808/909, FM decay on FM), on FM also CC 96–103 = Noise and CC 112–119 = Velocity. Program change 0–4 = kit. Sub (its own channel): CC 16 octave, 17 tone, 18 glide, 110 on/off."),
       el("p", { class: "hint" }, "Sampler: CC 14 = selected pad (0–15), CC 16–31 = its parameters, CC 111 = record. Breaks: CC 16–27 parameters, CC 102–109 hold effects (held), CC 110 on/off. Granular: CC 16–26, CC 110 on/off, CC 111 freeze. Voice: CC 16–31 and 40–47, CC 110 on/off."),
-      el("p", { class: "hint" }, "Mixer channel: CC 16–30 channel levels, CC 31 master volume, CC 32–46 pan, CC 48–62 send A, CC 64–78 send B, CC 80–94 drive. Master effects: CC 102–108 amount (Repeat, Gater, Riser, Space, Throw, Tape stop, Filter), CC 111–117 their second knob, CC 109 all off, CC 110 shift. Notes: 0–14 mute, 16–30 solo, 32–46 cue, 48–55 snapshots (with shift: save), 60–61 group mutes, 62 solo mode (latch / X-OR). Buttons: a quick press switches and stays; holding longer than 0.4 s works only while held. Lights sent back on notes 96–104: recording, clock, clip, CPU, clock lost, save error, breaks, granular, voice."),
+      el("p", { class: "hint" }, "Mixer channel: CC 16–30 channel levels, CC 31 master volume, CC 32–46 pan, CC 48–62 send A, CC 64–78 send B. Master effects: CC 102–108 amount (Repeat, Gater, Riser, Space, Throw, Tape stop, Filter), CC 111–117 their second knob, CC 109 all off, CC 110 shift. Notes: 0–14 mute, 16–30 solo, 32–46 cue, 48–55 snapshots (with shift: save), 60–61 group mutes, 62 solo mode (latch / X-OR). Buttons: a quick press switches and stays; holding longer than 0.4 s works only while held. Lights sent back on notes 96–104: recording, clock, clip, CPU, clock lost, save error, breaks, granular, voice."),
       el("p", { class: "hint" }, "Values and lights are sent back to every controller (not to the ones listed under ‘Don’t send to’, the Oxi by default), and the whole state is sent when a controller is plugged in or you change engine or kit."),
       el("p", { class: "hint" }, "Notes: sampler 36–51 = pads 1–16, and 60 upwards plays the selected pad chromatically (72 = original pitch). Breaks 36–51 jump to a slice and 60–67 are the hold effects. Granular and Voice follow the notes they receive."),
       el("p", { class: "hint" }, "Every MIDI input is opened (USB, Bluetooth, controllers) and new ones are picked up every 2 seconds. Clock is taken from the first input that sends it. The top screen shows each message as it arrives."),
       el("p", { class: "hint" }, "Open MIDI inputs: ", el("b", { id: "midiPorts" }, MIDI.ports || "—"))),
+    learnCard,
     card("Computer keyboard", "to play without the Oxi", el("p", { class: "hint" }, "1–3 choose synth tracks T1–T3, 4 the drums (T4), 5 the sampler (the 16 keys are the 16 pads), 6 granular, 7 voice and 8 the sub. A W S E D F T G Y H U J K O L P are notes; Z / X change octave.")),
-    card("Stop", "in case something keeps ringing", keyBtn("Stop all notes", "danger", () => sendRaw("panic"))),
     card("Most touched", "how many times you move each parameter, from here or a controller; to choose what goes on the controllers' first view",
       el("div", { class: "scrow" }, keyBtn("Refresh", "", () => sendRaw("usage")), confirmKey("Reset", "Reset counts?", () => sendRaw("usage reset"), "danger")),
-      el("div", { class: "scrow", id: "useList" }, el("span", { class: "hint" }, "…"))));
+      el("div", { class: "scrow", id: "useList" }, el("span", { class: "hint" }, "…")))];
   sendRaw("usage");
-  box.prepend(buildNev());
-  box.prepend(card("System", "audio, MIDI and performance; nothing here needs a terminal. If a new setting fails, the previous one comes back", el("div", { class: "row", id: "sysBox" }, "Loading…")));
+  // por grupos: sonido y sistema · sesión · MIDI y controladoras · visuales · herramientas
+  const grp = (t) => el("h2", { class: "setgrp" }, t);
+  box.append(grp("Audio and system"), card("System", "audio interface, MIDI ports and network; nothing here needs a terminal. If a new setting fails, the previous one comes back", el("div", { class: "row", id: "sysBox" }, "Loading…")),
+    card("Stop", "in case something keeps ringing", keyBtn("Stop all notes", "danger", () => sendRaw("panic"))), grp("Session"));
+  buildMem(box);
+  box.append(card("Online session", "rehearse together: each Freon makes its own sound", ...buildSala()),
+    grp("MIDI and controllers"), ...cards.slice(0, cards.length - 1), grp("Visuals"), buildNev(), grp("Tools"), cards[cards.length - 1]);
   sendRaw("sys"); sendRaw("sysst"); clearInterval(sysTimer); sysTimer = setInterval(() => { if (!$("#sec_set").hidden || (++sysTick % 2) === 0) sendRaw("sysst"); }, 2000);
 }
 
@@ -1426,7 +1467,7 @@ $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button
 // Home: vuelve a tu punto de partida (la memoria «Home»). Dos toques, para no hacerlo sin querer
 $("#learnKey").replaceWith(Object.assign(keyBtn("MIDI Learn", "", () => { if (LEARN.on) { sendRaw("learn off"); topMsg("MIDI Learn", "off"); } else { sendRaw("learn on"); topMsg("MIDI Learn", "click a knob or button, then move a control"); } }), { id: "learnKey", title: "Assign your controller’s knobs: click a knob or button on screen, then move a control. Esc to leave" }));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && LEARN.on) sendRaw("learn off"); });
-$("#homeKey").replaceWith(Object.assign(confirmKey("⌂ Home", "Go home?", () => { sendRaw("home"); topMsg("Home", "loading…"); }), { id: "homeKey", title: "Back to your starting point (the memory «Home»). Without a screen: on the LPD8, CC bank, hold pads 1 and 8 for 2 s" }));
+$("#homeKey").replaceWith(Object.assign(confirmKey("↺ Start point", "Go back?", () => { sendRaw("home"); topMsg("Start point", "loading…"); }), { id: "homeKey", title: "Back to your start point (the memory «Home»). Without a screen: on the LPD8, CC bank, hold pads 1 and 8 for 2 s" }));
 kbInfo(); setStatus(false); connect();
 </script>
 </body>

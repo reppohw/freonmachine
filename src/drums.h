@@ -213,7 +213,6 @@ struct DrumLane {
     float tune = 0, decay = 0.5f, snap = 0.5f, filt = 0, reso = 0.2f, sweep = 0.5f, level = 0.75f, pan = 0.0f, vel = 0.8f;
     float tone = 0.5f, color = 0.5f, shape = 0.5f, contour = 0.5f;
     float drive = 0.0f;   // ya no se toca desde fuera
-    float var = 0.0f;     // Variation: cada golpe un poco distinto (afinación, caída, timbre, filtro y nivel al azar); 0 = siempre igual
     float k[7] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};   // kit DRM: los 7 mandos del canal, en el orden del panel de la DRM1
     bool mute = false; int note = 36, out = 0;
 };
@@ -442,6 +441,10 @@ public:
     std::atomic<const DrumSmp*> smp909[8] = {};   // HH cerrado (5), HH abierto (6), ride (7): si hay, la 909 los usa
     int kit = KIT_P808;
     std::array<DrumLane, 8> lane;
+    // Variation (un mando para toda la batería): cada golpe un poco distinto (afinación, caída, timbre, filtro y nivel al azar);
+    // 0 = siempre igual. varKick = false deja el bombo fuera
+    float varAll = 0.0f; bool varKick = true;
+    float varOf(int l) const { return l == 0 && !varKick ? 0.0f : std::clamp(varAll, 0.0f, 1.0f); }
     DrumMachine() {
         const int N[8] = {36, 38, 39, 37, 45, 42, 46, 56};
         for (int i = 0; i < 8; ++i) { auto& L = lane[static_cast<size_t>(i)]; L.note = N[i]; L.out = kLaneOut[i];
@@ -571,7 +574,7 @@ private:
     float rnd() { rs_ ^= rs_ << 13; rs_ ^= rs_ >> 17; rs_ ^= rs_ << 5; return static_cast<float>(rs_ >> 8) * (1.0f / 16777216.0f); }
     float tri() { return rnd() + rnd() - 1.0f; }   // −1..1, más a menudo cerca de 0
     void roll(int l) {
-        Vr& v = vr_[l]; const float a = std::clamp(lane[static_cast<size_t>(l)].var, 0.0f, 1.0f);
+        Vr& v = vr_[l]; const float a = varOf(l);
         if (a <= 0.0f) { v = Vr{}; return; }
         const float u = a * a * a;   // cuánto se acerca al reparto uniforme (solo arriba del todo)
         const auto d = [&] { const float t = tri(), w = rnd() * 2.0f - 1.0f; return t + (w - t) * u; };
@@ -579,7 +582,7 @@ private:
     }
     DrumLane eff(int l) const {
         DrumLane L = lane[static_cast<size_t>(l)];
-        const float a = std::clamp(L.var, 0.0f, 1.0f); if (a <= 0.0f) return L;
+        const float a = varOf(l); if (a <= 0.0f) return L;
         const Vr& v = vr_[l]; const float a2 = a * a, m = a + 3.0f * a2 * a2;
         L.tune = std::clamp(L.tune + m * 2.0f * v.st, -24.0f, 24.0f);
         L.decay = std::clamp(L.decay * std::exp2(m * 0.8f * v.dec), 0.0f, 1.0f);
@@ -627,7 +630,7 @@ private:
         // con Variation, volver a golpear un sonido que aún suena (redobles) usa la otra voz: la anterior se apaga en 4 ms con
         // lo que tenía. Disparar encima de la misma voz sumaba la cola y el golpe nuevo con otra afinación y otro click, y a veces
         // en fase: picos de hasta +8 dB que hacían saltar los limitadores (el «atasco» con clics)
-        const bool ringing0 = plife_[l] > 0 && ppk_[l] > 1e-3f, fresh = ringing0 && lane[static_cast<size_t>(l)].var > 0.0f;
+        const bool ringing0 = plife_[l] > 0 && ppk_[l] > 1e-3f, fresh = ringing0 && varOf(l) > 0.0f;
         if (fresh) { po_[l] = true; pof_[l] = 1.0f; poG_[l] = pg_[l] * pa_[l] * pa_[l]; poz_[l] = pz_[l]; pc_[l] ^= 1; }
         pvc(l).setModel(ps.model);
         pvc(l).trigger(std::clamp((1.0f - vs) * 0.6f + vs * v01, 0.0f, 1.0f));   // velocidad → acento de Plaits (más golpe y brillo)

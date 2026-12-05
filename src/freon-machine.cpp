@@ -109,8 +109,8 @@ inline float chBaseGain(int ch, int eng) {
     if (ch >= CH_T0 && ch < CH_T0 + 3 && eng >= 0 && eng < E_COUNT) db += kTrkEngDb[ch - CH_T0][eng];
     return std::pow(10.0f, db / 20.0f);
 }
-constexpr int kNLane = 25;
-const char* kLaneKeys[kNLane] = {"tune", "decay", "snap", "filt", "reso", "sweep", "level", "pan", "vel", "tone", "color", "shape", "contour", "mute", "note", "out", "drive", "k0", "k1", "k2", "k3", "k4", "k5", "k6", "var"};   // k0-k6: los 7 mandos de la DRM; var: Variation
+constexpr int kNLane = 24;
+const char* kLaneKeys[kNLane] = {"tune", "decay", "snap", "filt", "reso", "sweep", "level", "pan", "vel", "tone", "color", "shape", "contour", "mute", "note", "out", "drive", "k0", "k1", "k2", "k3", "k4", "k5", "k6"};   // k0-k6: los 7 mandos de la DRM
 // Los 8 knobs de cada sonido según el kit (el 9.º va en la fila extra, junto al pan). Mismo orden en la web y en la controladora.
 inline const char* const* drumSlots(int uiKit, const char*& extra) {
     // Misma posición, misma función en todos los kits: nivel, afinación, duración, timbre, golpe, barrido, filtro, resonancia.
@@ -399,12 +399,12 @@ struct Audio {
             case K_GRP: if (c.a >= 0 && c.a < NGRP && c.b >= 0 && c.b < SP_COUNT) grp[c.a].set(c.b, c.v); break;
             case K_FX: if (c.a >= 0 && c.a < NSEND) { auto& f = fx[c.a]; if (c.b == 5) { const int t = std::clamp(static_cast<int>(c.v), 0, FX_COUNT - 1); if (f.type != t) { f.type = t; f.startClear(); } } else if (c.b == 6) f.ret = c.v; else if (c.b >= 0 && c.b < 5) f.p[c.b] = c.v; } break;
             case K_MST: if (c.b >= 0 && c.b < MP_COUNT) master(c.b, c.v); break;
-            case K_KIT: drums.kit = kKitMap[std::clamp(static_cast<int>(c.v), 0, 5)]; break;
+            case K_KIT: if (c.a == 1) drums.varAll = std::clamp(c.v, 0.0f, 1.0f); else if (c.a == 2) drums.varKick = c.v >= 0.5f; else drums.kit = kKitMap[std::clamp(static_cast<int>(c.v), 0, 5)]; break;   // a: 0 kit, 1 Variation, 2 Variation también en el bombo
             case K_LANE: { if (c.a < 0 || c.a > 7) break; auto& L = drums.lane[static_cast<size_t>(c.a)];
                 switch (c.b) { case 0: L.tune = c.v; break; case 1: L.decay = c.v; break; case 2: L.snap = c.v; break; case 3: L.filt = std::clamp(c.v, -1.0f, 1.0f); break; case 4: L.reso = c.v; break;
                                case 5: L.sweep = c.v; break; case 6: L.level = c.v; break; case 7: L.pan = c.v; break; case 8: L.vel = c.v; break; case 9: L.tone = c.v; break; case 10: L.color = c.v; break;
                                case 11: L.shape = c.v; break; case 12: L.contour = c.v; break; case 13: L.mute = c.v >= 0.5f; break; case 14: L.note = std::clamp(static_cast<int>(c.v), 0, 127); break;
-                               case 15: L.out = std::clamp(static_cast<int>(c.v), 0, 2); break; case 16: L.drive = std::clamp(c.v, 0.0f, 1.0f); break; case 24: L.var = std::clamp(c.v, 0.0f, 1.0f); break; default: if (c.b >= 17 && c.b < 24) L.k[c.b - 17] = std::clamp(c.v, 0.0f, 1.0f); break; }
+                               case 15: L.out = std::clamp(static_cast<int>(c.v), 0, 2); break; case 16: L.drive = std::clamp(c.v, 0.0f, 1.0f); break; default: if (c.b >= 17 && c.b < 24) L.k[c.b - 17] = std::clamp(c.v, 0.0f, 1.0f); break; }
                 break; }
             case K_SUB: switch (c.b) { case 0: subCh = static_cast<int>(c.v); subHeld.clear(); subUpdate(); break; case 1: subOn = c.v >= 0.5f; subUpdate(); break; case 2: subOct = c.v; subUpdate(); break;
                                        case 3: subTone = c.v; break; case 4: subGlide = c.v; break; case 5: subVol = c.v; break; case 6: subMode = c.v >= 0.5f ? 1 : 0; subHeld.clear(); subUpdate(); break; case 7: subSrc = std::clamp(static_cast<int>(c.v), 1, NT - 1); subHeld.clear(); subUpdate(); break; } break;
@@ -1073,16 +1073,16 @@ struct Control {
         for (int j = 0; j < VZ_COUNT; ++j) st["voz." + std::to_string(j)] = kVzSpec[j].def;
         for (int n = 0; n < 8; ++n) st["ms." + std::to_string(n) + ".on"] = 0;
         st["brk.on"] = 0; st["gran.on"] = 0; st["gran.frz"] = 0; st["voz.on"] = 0; ss["brk.name"] = "fab:0";
-        st["d.kit"] = 0;
+        st["d.kit"] = 0; st["d.var"] = 0; st["d.varKick"] = 1;   // Variation: un mando para toda la batería (y si entra el bombo)
         st["cb.amt"] = 1; st["cb.sel"] = -1; for (int n = 0; n < kCombos; ++n) { st["cb." + std::to_string(n) + ".on"] = 0; st["cb." + std::to_string(n) + ".act"] = 0; ss["cb." + std::to_string(n) + ".keys"] = ""; }   // combinaciones de efectos (keys: macro aprendida)
         st["solo.mode"] = 0;   // solos: 0 = se suman (latch), 1 = exclusivo (X-OR)
-        st["midi.mixch"] = 16; st["midi.knob"] = 1; st["midi.fb"] = 1; ss["midi.skip"] = "oxi,mc-24"; ss["midi.salaAddr"] = ""; ss["midi.salaCode"] = ""; ss["midi.salaName"] = "";   // canal del mezclador, modo de knobs, devolver valores, a quién no
+        st["midi.mixch"] = 16; st["midi.knob"] = 1; st["midi.fb"] = 1; ss["midi.skip"] = "oxi,mc-24"; ss["midi.salaAddr"] = ""; ss["midi.salaCode"] = ""; ss["midi.salaName"] = ""; ss["ui.mixHide"] = "";   // ui.mixHide: canales ocultos en el mezclador de la web (números separados por comas). Canal del mezclador, modo de knobs, devolver valores, a quién no
         const int N[8] = {36, 38, 39, 37, 45, 42, 46, 56};
         for (int l = 0; l < 8; ++l) {
             const std::string L = "d.l" + std::to_string(l) + ".";
             st[L + "tune"] = 0; st[L + "decay"] = 0.5f; st[L + "snap"] = 0.5f; st[L + "filt"] = 0; st[L + "reso"] = 0.2f; st[L + "sweep"] = 0.5f; st[L + "level"] = 0.75f; st[L + "pan"] = 0; st[L + "vel"] = 0.8f;
             st[L + "tone"] = 0.5f; st[L + "color"] = kCycColor[l]; st[L + "shape"] = kCycShape[l]; st[L + "contour"] = kCycContour[l];
-            st[L + "mute"] = 0; st[L + "note"] = static_cast<float>(N[l]); st[L + "out"] = static_cast<float>(kLaneOut[l]); st[L + "drive"] = 0; st[L + "var"] = 0;
+            st[L + "mute"] = 0; st[L + "note"] = static_cast<float>(N[l]); st[L + "out"] = static_cast<float>(kLaneOut[l]); st[L + "drive"] = 0;
             // DRM: valores de partida de cada canal (los de la emulación de Fable): Kick, Snare, Clap, MULTI, DRUM 1, HH 1, HH 2, DRUM 2
             static const float kDrm[8][7] = {{0.35f, 0.25f, 0.45f, 0.3f, 0.3f, 0.25f, 0.35f}, {0.3f, 0.3f, 0.4f, 0.6f, 0.6f, 0.55f, 0.35f}, {0.35f, 0.4f, 0.4f, 0.45f, 0.5f, 0.55f, 0.3f},
                 {0.4f, 0.63f, 0.5f, 0.3f, 0.61f, 0.0f, 0.3f}, {0.45f, 0.35f, 0.68f, 0.3f, 0.0f, 0.3f, 0.2f}, {0.35f, 0.6f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f}, {0.55f, 0.6f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f},
@@ -1147,6 +1147,7 @@ struct Control {
             return true;
         }
         if (k == "d.kit") { lo = 0; hi = 5; return true; }
+        if (k == "d.var" || k == "d.varKick") { lo = 0; hi = 1; return true; }
         if (k.size() > 3 && k.compare(k.size() - 3, 3, ".ch") == 0) { lo = 0; hi = 16; return true; }
         auto spec = [&](const PSpec* ps, int n, int j) { if (j >= 0 && j < n) { lo = ps[j].min; hi = ps[j].max; } else { lo = 0; hi = 1; } return true; };
         auto tail = [&](size_t from) { return std::atoi(k.c_str() + from); };
@@ -1168,7 +1169,10 @@ struct Control {
         if ((k[0] == 'c' || k[0] == 'g') && k.size() > 2 && std::isdigit(static_cast<unsigned char>(k[1]))) {
             const size_t d = k.find('.'); if (d == std::string::npos) return true;
             static const std::map<std::string, std::pair<float, float>> R = {{"pan", {-1, 1}}, {"out", {0, 2 + NDIR}}, {"dtype", {0, 1}}, {"low", {-15, 15}}, {"mid", {-15, 15}}, {"high", {-15, 15}},
-                {"lim", {-24, 0}}, {"sc", {-1, NCH - 1}}, {"trim", {-24, 24}}, {"punch", {-1, 1}}, {"scRel", {0.02f, 1.0f}}, {"filt", {-1, 1}}, {"res", {0.7f, 15}}, {"lvl", {0, 1.5f}}};
+                {"trim", {-24, 24}}, {"punch", {-1, 1}}, {"scRel", {0.02f, 1.0f}}, {"filt", {-1, 1}}, {"res", {0.7f, 15}}, {"lvl", {0, 1.5f}},
+                // ocultos en la pantalla (5-12-2026, para quitarlos más adelante): distorsión, limitador y sidechain por canal y envíos C y D.
+                // Quedan fijos en «apagado» para que nada siga sonando sin verse (también al cargar memorias, snapshots o la sala)
+                {"drive", {0, 0}}, {"lim", {0, 0}}, {"sc", {-1, -1}}, {"s2", {0, 0}}, {"s3", {0, 0}}};
             const auto it = R.find(k.substr(d + 1)); if (it != R.end()) { lo = it->second.first; hi = it->second.second; } else { lo = 0; hi = 1; }
             return true;
         }
@@ -1228,6 +1232,12 @@ struct Control {
             // una sola clave rara no puede impedir arrancar
             float x = v; try { if (!valid(k, x)) continue; } catch (const std::exception&) { continue; }
             if (st.count(k) || k.rfind("ms.", 0) == 0 || k.rfind("cb.", 0) == 0) st[k] = x;
+        }
+        {   // Variation era un mando por sonido (5-12-2026): pasa a uno para toda la batería, con el más alto
+            bool has = false; float mx = 0, kick = -1;
+            for (const auto& [k, v] : kv) { if (k == "d.var") has = true;
+                if (k.size() == 8 && k.rfind("d.l", 0) == 0 && k.compare(4, 4, ".var") == 0 && std::isfinite(v)) { mx = std::max(mx, v); if (k[3] == '0') kick = v; } }
+            if (!has && mx > 0) { st["d.var"] = std::clamp(mx, 0.0f, 1.0f); st["d.varKick"] = kick != 0.0f ? 1.0f : 0.0f; }
         }
         if (ver > 0 && ver < 14) {   // bajó el nivel base de motores y Sub: el Volume guardado sube lo mismo y lo tuyo suena igual
             for (int e = 0; e < E_COUNT; ++e) {
@@ -1905,6 +1915,7 @@ struct Control {
     bool toCmd(const std::string& k, float v, Cmd& c) {
         c = {K_MST, 0, 0, 0, v};
         if (k == "d.kit") { c.k = K_KIT; return true; }
+        if (k == "d.var" || k == "d.varKick") { c.k = K_KIT; c.a = k == "d.var" ? 1 : 2; return true; }
         for (int m = 0; m < LM_COUNT; ++m) {
             const std::string pre = std::string(kLiveKeys[m]) + ".";
             if (k.rfind(pre, 0) != 0) continue;
@@ -2133,7 +2144,7 @@ struct Control {
     sala::Link sala_; bool salaApplying_ = false; unsigned salaGen_ = 0; std::chrono::steady_clock::time_point salaBpmAt_{};
     static bool salaLocal(const std::string& k) {
         auto ends = [&](const char* e) { const size_t n = std::strlen(e); return k.size() >= n && k.compare(k.size() - n, n, e) == 0; };
-        return k == "ver" || k.rfind("midi.", 0) == 0 || k.rfind("rec.", 0) == 0 || ends(".ch") || ends(".cue") || ends(".out")
+        return k == "ver" || k.rfind("midi.", 0) == 0 || k.rfind("ui.", 0) == 0 || k.rfind("rec.", 0) == 0 || ends(".ch") || ends(".cue") || ends(".out")
             || k == "m.vol" || k == "m.cueLvl" || k == "m.cueMode" || k == "m.lim";
     }
     std::string salaJson() const {
@@ -3361,7 +3372,7 @@ int renderTest(const std::string& path) {
         au->cmds.push({K_ENG, 3, 0, 0, static_cast<float>((kit + 2) % 5)});
         run(32, [&](int s) {
             const int D[8] = {36, 38, 39, 37, 45, 42, 46, 56};
-            if (s == 16 || s == 0) for (int l = 0; l < 8; ++l) au->cmds.push({K_LANE, static_cast<int16_t>(l), 24, 0, s == 16 ? 0.7f : 0.0f});   // la 2.ª mitad, con Variation
+            if (s == 16 || s == 0) au->cmds.push({K_KIT, 1, 0, 0, s == 16 ? 0.7f : 0.0f});   // la 2.ª mitad, con Variation
             if (s % 4 == 0) note(0, D[0], 120);
             if (s % 8 == 4) note(0, D[1], 110);
             if (s % 2 == 0) note(0, D[5], 80);

@@ -15,7 +15,7 @@ Instruments, Live, Mixer y Settings, con **todos** los parámetros a la vista.
 
 ### Instrumentos
 
-- **T1 Batería:** 8 sonidos y 5 kits. Hay botón de reset por sonido y para todo el kit (no toca las notas MIDI). Debajo de cada sonido están el silencio y el canal de mezcla (Bombo, Caja o Resto). En la fila extra de todos los kits está **Variation** (5-12-2026): cada golpe sale un poco distinto, al azar (afinación, caída, timbre, filtro y nivel), para baterías vivas al estilo IDM. A 0 todos los golpes son iguales. Hasta la mitad es sutil (golpes vivos); de ahí arriba se va soltando, y a tope se vuelve loca: hasta ±8 semitonos, la caída de muy corta a muy larga, timbre y filtro de punta a punta y hasta −6 dB (el nivel solo baja: ningún golpe suena más fuerte que su knob), con muchos más golpes extremos. En los redobles, cada golpe del bombo, la caja, el tom y el rim de la 808 y la 909 suena en una voz nueva y el anterior se apaga en 4 ms, para que las colas no se sumen y salten los limitadores. No tiene CC fijo: se asigna con MIDI Learn. En el ensayo en red cada máquina sortea lo suyo, así que los golpes no salen idénticos en las dos. Los kits:
+- **T1 Batería:** 8 sonidos y 5 kits. Hay botón de reset para todo el kit (no toca las notas MIDI). Debajo de cada sonido está el canal de mezcla (Bombo, Caja o Resto). Arriba, junto al nombre del kit, está **Variation** (5-12-2026), un solo mando para toda la batería, con el botón **Kick too** para dejar el bombo fuera o dentro: cada golpe sale un poco distinto, al azar (afinación, caída, timbre, filtro y nivel), para baterías vivas al estilo IDM. A 0 todos los golpes son iguales. Hasta la mitad es sutil (golpes vivos); de ahí arriba se va soltando, y a tope se vuelve loca: hasta ±8 semitonos, la caída de muy corta a muy larga, timbre y filtro de punta a punta y hasta −6 dB (el nivel solo baja: ningún golpe suena más fuerte que su knob), con muchos más golpes extremos. En los redobles, cada golpe del bombo, la caja, el tom y el rim de la 808 y la 909 suena en una voz nueva y el anterior se apaga en 4 ms, para que las colas no se sumen y salten los limitadores. No tiene CC fijo: se asigna con MIDI Learn. Si venías de la versión con un Variation por sonido, al cargar se queda el más alto, y Kick too según tuvieras el del bombo. En el ensayo en red cada máquina sortea lo suyo, así que los golpes no salen idénticos en las dos. Los kits:
   - **808 y 909:** bombo, caja, toms y rim con los modelos de Mutable Instruments **Plaits**. Hi-hats, ride 909 y claps con voz propia basada en los circuitos: los hi-hats de Plaits salían con ruido muestreado y sin agudos.
     - Knobs: Level, Pitch, Decay, Tone (el TONE de la 808/909, o el brillo en hats y clap), Snap, Sweep, Filter, Reso, y en la fila extra Velocity y Pan.
     - **Snap:** golpe de ataque en bombo, tom y rim; el «snappy» (los bordones) en la caja; ruido en los hihats; número de manos en el clap.
@@ -112,12 +112,15 @@ Instruments, Live, Mixer y Settings, con **todos** los parámetros a la vista.
 
 - **15 canales:** Bombo, Caja, Resto, Sub, las 3 pistas, Granular, Sampler, Breaks, Voz
   y 4 entradas de audio.
-- **Todo a la vista en cada canal:** botón Reset, salida (máster o grupo), distorsión
-  (Fuzz o Bitcrusher) con drive, tono y mezcla y **nivel autorregulado** (subir el
-  drive no sube el volumen), EQ de 3 bandas, pan, limitador, sidechain con cantidad y suelta,
-  4 envíos, fader, M, S y C (pre-escucha).
-- **2 grupos** con distorsión, filtro DJ, sidechain y limitador.
-- **4 efectos de envío a elegir:** hall, placa (Dattorro), agujero negro, ping-pong, cinta,
+- **En cada canal:** botón Reset, salida (máster o grupo), EQ de 3 bandas, pan, Gain, Punch,
+  envíos A y B, fader, M, S y C (pre-escucha).
+- **Ocultos (5-12-2026, para quitarlos más adelante si no se echan de menos):** la distorsión, el limitador
+  y el sidechain de cada canal, y los envíos C y D. Están apagados, también si una memoria o un snapshot
+  antiguo los traía puestos.
+- **Canales a la vista:** en «☰ Channels», encima de los canales, se ocultan los que no uses (por ejemplo
+  las entradas). Un canal oculto sigue sonando; solo no se ve. Vale para todas las pantallas.
+- **2 grupos** con filtro DJ, Crush (compresión en paralelo) y Gain.
+- **2 efectos de envío a elegir:** hall, placa (Dattorro), agujero negro, ping-pong, cinta,
   dub, multitap y chorus. Las reverbs tienen Mod (movimiento de la cola) y Low cut (quita graves
   antes de entrar). Los delays deslizan el tiempo sin saltos, y cinta y dub tienen dos cabezas estéreo.
 - **Snapshots:** 8 memorias de toda la mezcla (Save y luego el hueco) y Reset mixer, que
@@ -234,7 +237,7 @@ al encender un solo se apagan los demás.
 | Qué | Control |
 |---|---|
 | Nivel de los 15 canales / volumen máster | CC 16–30 / CC 31 |
-| Pan · envío A · envío B · drive | CC 32–46 · 48–62 · 64–78 · 80–94 |
+| Pan · envío A · envío B | CC 32–46 · 48–62 · 64–78 |
 | Efectos de máster: cantidad (Repeat, Gater, Riser, Space, Throw, Tape stop, Filter) | CC 102–108 |
 | Su segundo knob (tamaño del repeat, división, ruido, tamaño, tiempo, inercia, resonancia) | CC 111–117 |
 | Comb · Sweep: cantidad | CC 96 · 97 |

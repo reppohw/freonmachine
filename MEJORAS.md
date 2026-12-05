@@ -8,6 +8,16 @@
 - [ ] Fase 4: roles (quién controla qué).
 - [ ] La voz de Jorge por la red (es audio: necesita su propio canal).
 
+## Pantalla más simple (5-12-2026, pedido de Jorge)
+- [x] Ocultos y apagados (para borrarlos más adelante si no se echan de menos): distorsión, limitador y sidechain por canal; envíos C y D. El motor los deja fijos en «apagado» con `rangeOf` (vale para memorias, snapshots, MIDI y la sala).
+- [x] Variation: un solo mando para toda la batería, con «Kick too».
+- [x] Sin resets por sonido en la batería (queda Reset kit).
+- [x] Canales que se pueden ocultar en el mezclador («☰ Channels»; `ui.mixHide`, no viaja en la sala).
+- [x] Textos de ayuda plegados en «ⓘ More info».
+- [x] Home → «↺ Start point», a la derecha junto a MIDI Learn y Rec (la memoria se sigue llamando «Home»).
+- [x] Settings por grupos: Audio and system · Session · MIDI and controllers · Visuals · Tools. En System, lo técnico (buffer, bloques, frecuencia, núcleos, salidas, red) va en «Advanced».
+- [ ] Más adelante: borrar de verdad lo oculto (código del motor incluido) si Jorge no lo echa de menos.
+
 ## Baterías más IDM (5-12-2026)
 - [x] **Variation** por sonido (fila extra, todos los kits): cada golpe varía al azar afinación, caída, timbre, filtro y nivel.
 - [ ] Que Jorge lo pruebe con el Oxi (ratchets, probabilidad, pistas de distinta longitud) y diga si quiere más o menos recorrido.
