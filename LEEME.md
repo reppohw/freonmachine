@@ -409,7 +409,7 @@ y la vuelve a abrir en cuanto reaparece.
 
 **Volumen de instrumento:** en cada tira de Mixer de Sub y sintes, junto al Limiter, está el knob Volume del propio instrumento: es el mismo que en Instruments, y al mover uno se mueve el otro. En los sintes se guarda con el preset. El del Sub también va por CC 19 en su canal.
 
-**Settings** (5-12-2026) va por secciones: **Audio interface** (tarjeta, entradas y salidas; lo técnico en «Advanced»), **MIDI** (puertos, canales, notas de batería, controladoras, MIDI Learn y teclado del ordenador), **System** (núcleos, reiniciar y apagar, temperatura y CPU, Stop y Most touched), **Memories** (con el **Start point**, la memoria «Home»), **Network** (wifi y Online session) y **Visuals** (con el enlace para abrir la nevera). **Safety blocks:** cuántos bloques de sonido calculados se guardan de reserva antes de llegar a los altavoces; el retraso total es buffer × bloques.
+**Settings** (5-12-2026) va por secciones: **Audio interface** (tarjeta, entradas y salidas; lo técnico en «Advanced»), **MIDI** (puertos, canales, notas de batería, controladoras, MIDI Learn y teclado del ordenador), **System** (reiniciar y apagar, temperatura y CPU, Stop y Most touched), **Memories** (con el **Start point**, la memoria «Home»), **Network** (wifi y Online session) y **Visuals** (con el enlace para abrir la nevera). Los núcleos (4) y los Safety blocks (3, los bloques de sonido que se guardan de reserva antes de llegar a los altavoces) ya no se ven: no hace falta tocarlos, y si alguna vez hiciera falta se cambian en `freon-sistema.txt` de la Pi. **↻ Refresh** (en Audio interface y en MIDI) vuelve a buscar tarjetas y puertos MIDI.
 
 **Trim de batería:** las tiras Kick, Snare y Drums rest tienen un Trim junto al Limiter, de −24 a +12 dB, para subir o bajar el grupo antes del fader.
 
@@ -441,7 +441,7 @@ Wifi propia: la crea hostapd (`./deploy/wifi-propia.sh`, una vez). Al encender, 
 
 En la pestaña **Settings**, tarjeta **System**, eliges salida y entradas de audio, buffer, frecuencia, núcleos, salidas y qué puertos MIDI se usan. Con **Apply and restart Freon** se guarda y Freon se reinicia sola en unos segundos.
 
-- **Latencia:** el retraso de salida es buffer × Safety blocks. Bájalo poco a poco y mira el contador de cortes (dropouts).
+- **Latencia:** el retraso de salida es buffer × Safety blocks (fijos en 3). Si bajas el Buffer, hazlo poco a poco y mira el contador de cortes (dropouts).
 - **Pi 3:** el buffer mínimo es 256. Con menos, los cortes pueden bloquear el USB de la interfaz, y entonces solo se sale quitando la corriente de la Pi.
 - Si lo elegido no funciona al arrancar, vuelve sola a lo anterior y lo avisa.
 - Si la interfaz no está (por ejemplo, desconectada), usa la de por defecto; y si no hay ninguna, arranca sin audio, para que siempre puedas arreglarlo desde la web.
