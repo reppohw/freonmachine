@@ -114,6 +114,7 @@
 - [x] Motor **Phatty** (Slim Phatty) con el preset 5 de fábrica, GRINDMYBASS, sacado de su SysEx; nivel igualado al Moog (16-11-2026).
 - [x] Jorge grabó DEEP AND DARK y GRINDMYBASS en su Slim Phatty (5-12-2026): el real tiene 12–30 dB más armónicos (250 Hz–4 kHz). Los dos presets piden el mismo arreglo, Cutoff ×4 (+2 octavas): la conversión del SysEx salía baja. Corregidos los 8 presets y su nivel igualado de nuevo.
 - [x] Phatty (6-12): click en los ataques de DEEP AND DARK (la envolvente hacía esquina al empezar cada nota): las envolventes pasan por un suavizado de ~1 ms. GRINDMYBASS a 6 dB y con la mitad de corte: encaja con el real.
+- [x] Phatty (6-12, tercera toma de Jorge con GRINDMYBASS): la cuadrada iba invertida respecto a la sierra y al mezclarlas se anulaban impares (sonaba hueco); y en el aparato la sierra está hacia 0,38 del mando y la cuadrada hacia 0,69, no en 1/3 y 2/3. Corregido: las tres tomas encajan a ~2,5 dB por banda.
 - [ ] Phatty: GRINDMYBASS encaja con un polo menos de lo que dice su SysEx. ¿Se leen los polos desplazados en todos? Para saberlo, grabar un preset con polos 0 (UNRULY LEAD o ANALOG DRUM) en el aparato.
 - [ ] Phatty: la resonancia y el Overload, compararlos también con su aparato (las tomas de barrido de reso están en grabaciones/2026-12-05 23-43-42 y 23-45-20).
 - [x] Presets impares 1–15 del Slim Phatty en el Phatty (16-11). SYNC SEQ, SQUAREZ y COLD LEAD quedan 12–18 dB bajos: su filtro se cierra y el Volume ya está a tope.

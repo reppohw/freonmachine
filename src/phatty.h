@@ -17,7 +17,7 @@ namespace gb {
 
 struct PhattyParams {
     int   oct1 = 1, oct2 = 1;                  // 0 = 16', 1 = 8', 2 = 4', 3 = 2'
-    float wave1 = 0.33f, wave2 = 0.33f;        // 0 triángulo · 1/3 sierra · 2/3 cuadrada · 1 pulso estrecho
+    float wave1 = 0.38f, wave2 = 0.38f;        // 0 triángulo · 0,38 sierra · 0,69 cuadrada · 1 pulso estrecho
     float lvl1 = 1.0f, lvl2 = 0.8f;
     float freq2 = 0.0f;                        // osc 2: −7…+7 semitonos
     float cutoff = 800.0f, reso = 0.2f, egAmt = 0.3f, kbd = 0.5f, overload = 0.2f;   // egAmt: −1…1
@@ -125,11 +125,15 @@ public:
     }
 
 private:
-    // forma continua: triángulo → sierra → cuadrada → pulso estrecho (el ancho baja del 50 % al 8 %)
+    // forma continua: triángulo → sierra → cuadrada → pulso estrecho (el ancho baja del 50 % al 8 %). En el Slim Phatty la sierra cae
+    // hacia 0,38 del mando y la cuadrada hacia 0,69 (así salen en sus presets; comparado con el aparato de Jorge, 6-12-2026)
+    static constexpr float kSaw = 0.38f, kSq = 0.69f;
     static float wave(float w, float ph, float dt) {
-        if (w < 1.0f / 3.0f) { const float x = w * 3.0f; return (4.0f * std::fabs(ph - 0.5f) - 1.0f) * (1.0f - x) + blepSaw(ph, dt) * x; }
-        if (w < 2.0f / 3.0f) { const float x = (w - 1.0f / 3.0f) * 3.0f; return blepSaw(ph, dt) * (1.0f - x) + blepPulse(ph, dt, 0.5f) * x; }
-        return blepPulse(ph, dt, 0.5f - (w - 2.0f / 3.0f) * 3.0f * 0.42f);
+        if (w < kSaw) { const float x = w / kSaw; return (4.0f * std::fabs(ph - 0.5f) - 1.0f) * (1.0f - x) + blepSaw(ph, dt) * x; }
+        // la cuadrada va en fase con la sierra (alta en la segunda mitad), como en un VCO que la saca de la rampa con un comparador.
+        // Al revés, al mezclarlas se anulaban parte de los armónicos impares y sonaba hueco
+        if (w < kSq) { const float x = (w - kSaw) / (kSq - kSaw); return blepSaw(ph, dt) * (1.0f - x) - blepPulse(ph, dt, 0.5f) * x; }
+        return -blepPulse(ph, dt, 0.5f - (w - kSq) / (1.0f - kSq) * 0.42f);
     }
     void push(int note) { remove(note); if (held_ < 16) stack_[held_++] = note; }
     void remove(int note) { int j = 0; for (int i = 0; i < held_; ++i) if (stack_[i] != note) stack_[j++] = stack_[i]; held_ = j; }
