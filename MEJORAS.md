@@ -112,7 +112,8 @@
 
 ## Sintes
 - [x] Motor **Phatty** (Slim Phatty) con el preset 5 de fábrica, GRINDMYBASS, sacado de su SysEx; nivel igualado al Moog (16-11-2026).
-- [ ] Que Jorge compare GRINDMYBASS con su Slim Phatty.
+- [x] Jorge grabó DEEP AND DARK y GRINDMYBASS en su Slim Phatty (5-12-2026): el real tiene 12–30 dB más armónicos (250 Hz–4 kHz). Los dos presets piden el mismo arreglo, Cutoff ×4 (+2 octavas): la conversión del SysEx salía baja. Corregidos los 8 presets y su nivel igualado de nuevo.
+- [ ] Phatty: la resonancia y el Overload, compararlos también con su aparato (las tomas de barrido de reso están en grabaciones/2026-12-05 23-43-42 y 23-45-20).
 - [x] Presets impares 1–15 del Slim Phatty en el Phatty (16-11). SYNC SEQ, SQUAREZ y COLD LEAD quedan 12–18 dB bajos: su filtro se cierra y el Volume ya está a tope.
 - [x] Presets pares del Slim Phatty legibles (16-11): empiezan a mitad de byte y cada grupo de 18 bits va como [byte][byte][2 bits] en vez de [byte][2 bits][byte]. Comprobado con los 150 pares de los tres bancos. Huecos: presets 1–7 y 15 (fuera SYNC SEQ, SQUAREZ y COLD LEAD). DEEP AND DARK queda ~12 dB bajo (filtro muy cerrado, Volume a tope).
 - [ ] Comprobar si en el Slim Phatty Mod Amount actúa sin rueda (aquí, con Mod wheel a 0, no hay modulación).
