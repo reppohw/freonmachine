@@ -517,13 +517,13 @@ function oledIdle(ti) {
 }
 const DR = { tune: ["Pitch", -12, 12, 0.01, "t", 0], decay: ["Decay", 0, 1, 0.01, "p", 0.5], snap: ["Snap", 0, 1, 0.01, "p", 0.5], filt: ["Filter", -1, 1, 0.01, "d", 0], reso: ["Reso", 0, 1, 0.01, "p", 0.2],
   sweep: ["Sweep", 0, 1, 0.01, "p", 0.5], level: ["Level", 0, 1, 0.01, "p", 0.8], pan: ["Pan", -1, 1, 0.02, "o", 0], vel: ["Velocity", 0, 1, 0.01, "p", 0.8],
-  tone: ["Tone", 0, 1, 0.01, "p", 0.5], color: ["Color", 0, 1, 0.01, "p", 0.5], shape: ["Shape", 0, 1, 0.01, "p", 0.5], contour: ["Contour", 0, 1, 0.01, "p", 0.5], drive: ["Drive", 0, 1, 0.01, "p", 0] };
+  tone: ["Tone", 0, 1, 0.01, "p", 0.5], color: ["Color", 0, 1, 0.01, "p", 0.5], shape: ["Shape", 0, 1, 0.01, "p", 0.5], contour: ["Contour", 0, 1, 0.01, "p", 0.5], drive: ["Drive", 0, 1, 0.01, "p", 0], var: ["Variation", 0, 1, 0.01, "p", 0] };
 // los 8 knobs de cada sonido según el kit (como en la controladora) y la fila extra: Pan y uno más
 // Filter y Reso siempre contiguos (knobs 7 y 8), en todos los kits
 const DSLOTS = { pl: ["level", "tune", "decay", "tone", "snap", "sweep", "filt", "reso"], cy: ["level", "tune", "decay", "color", "shape", "sweep", "filt", "reso"], rc: ["level", "tune", "decay", "vel", "snap", "sweep", "filt", "reso"] };
 const FMLBL = { color: "FM", shape: "Ratio", contour: "FM decay", snap: "Noise" };
-const DROWS_FOR = (kit) => { if (kit === 0) return ["level", "tune", "decay", "tone", "snap", "pan", "drive"].map(f => [f, ...DR[f]]);   // 808: sin Sweep, filtro ni Velocity
-  const s = kit <= 1 ? DSLOTS.pl : kit === 2 ? DSLOTS.cy : DSLOTS.rc, x = kit <= 1 ? ["vel", "pan", "drive"] : kit === 2 ? ["contour", "snap", "vel", "pan", "drive"] : ["pan", "drive"]; return [...s, ...x].map(f => { const r = [f, ...DR[f]]; if (kit === 2 && FMLBL[f]) r[1] = FMLBL[f]; return r; }); };
+const DROWS_FOR = (kit) => { if (kit === 0) return ["level", "tune", "decay", "tone", "snap", "pan", "var", "drive"].map(f => [f, ...DR[f]]);   // 808: sin Sweep, filtro ni Velocity
+  const s = kit <= 1 ? DSLOTS.pl : kit === 2 ? DSLOTS.cy : DSLOTS.rc, x = kit <= 1 ? ["vel", "pan", "var", "drive"] : kit === 2 ? ["contour", "snap", "vel", "pan", "var", "drive"] : ["pan", "var", "drive"]; return [...s, ...x].map(f => { const r = [f, ...DR[f]]; if (kit === 2 && FMLBL[f]) r[1] = FMLBL[f]; return r; }); };
 const DORDER = [0, 1, 5, 6, 2, 3, 4, 7];
 // kit DRM (Vermona DRM1): cada sonido es un canal de la DRM con sus 7 mandos, con los nombres del panel
 const DRM_NAME = ["KICK", "SNARE", "CLAP", "MULTI", "DRUM 1", "HI HAT 1", "HI HAT 2", "DRUM 2"];
@@ -559,7 +559,7 @@ function buildInst() {
           g.append(el("span", { class: "rl" }, String(r + 1)));
           DORDER.forEach(l => specKnob(g, `d.l${l}.k${r}`, { l: DRM_LBL[l][r], min: 0, max: 1, step: 0.01, def: DRM_DEF[l][r], fmt: "p" }, (a, b) => oled(0, `${DRM_NAME[l]} · ${DRM_LBL[l][r]}`, b), "sm"));
         }
-        [["level", "Volume", 0, 1, 0.01, "p", 0.75], ["pan", "Pan", -1, 1, 0.02, "o", 0]].forEach(([f, rl, mi, ma, st, fm, def]) => {
+        [["level", "Volume", 0, 1, 0.01, "p", 0.75], ["pan", "Pan", -1, 1, 0.02, "o", 0], ["var", "Variation", 0, 1, 0.01, "p", 0]].forEach(([f, rl, mi, ma, st, fm, def]) => {
           g.append(el("span", { class: "rl" }, rl));
           DORDER.forEach(l => specKnob(g, `d.l${l}.${f}`, { l: rl, min: mi, max: ma, step: st, def, fmt: fm }, (a, b) => oled(0, `${DRM_NAME[l]} · ${rl}`, b), "sm nolab"));
         });
@@ -572,7 +572,7 @@ function buildInst() {
       ORD.forEach(l => g.append(confirmKey("Reset", "Sure?", () => { sendRaw(`drreset ${l}`); oled(0, lname(l), "reset"); }, "lh")));
       g.append(el("span", { class: "rl" }, "Channel"));
       ORD.forEach(l => g.append(selK(`d.l${l}.out`, [[0, "Kick"], [1, "Snare"], [2, "Rest"]], `Mixer channel for ${SPEC.lanes[l]}`)));
-      card.append(g, el("p", { class: "hint" }, "Same position, same job on every kit: Level, Pitch, Decay, timbre, attack, Sweep, Filter, Reso. 808 and 909: Tone = the TONE knob, or brightness on hats and clap; Snap = attack on kick, tom and rim, snappy on the snare, noise on the hats, number of hands on the clap; Sweep = pitch sweep on kick and tom, falling filter on hats, spacing between hands on the clap. FM kit: FM = amount of modulation, Ratio = modulator ratio, Sweep = pitch sweep (filter on hats), FM decay = how long the FM lasts, Noise = noise on top (from the middle upwards, except on the snare). On the FM clap: FM = tone, Ratio = hands, FM decay = spacing. Filter: left = low-pass, right = high-pass. Velocity: how much hit strength changes volume and brightness. Drive: soft saturation per sound (more harmonics, it cuts through small speakers). 909 with your own samples: put ch.wav, oh.wav and ride.wav in the samples/909 folder and the 909 plays them instead of its synthesized cymbals."));
+      card.append(g, el("p", { class: "hint" }, "Same position, same job on every kit: Level, Pitch, Decay, timbre, attack, Sweep, Filter, Reso. 808 and 909: Tone = the TONE knob, or brightness on hats and clap; Snap = attack on kick, tom and rim, snappy on the snare, noise on the hats, number of hands on the clap; Sweep = pitch sweep on kick and tom, falling filter on hats, spacing between hands on the clap. FM kit: FM = amount of modulation, Ratio = modulator ratio, Sweep = pitch sweep (filter on hats), FM decay = how long the FM lasts, Noise = noise on top (from the middle upwards, except on the snare). On the FM clap: FM = tone, Ratio = hands, FM decay = spacing. Filter: left = low-pass, right = high-pass. Velocity: how much hit strength changes volume and brightness. Drive: soft saturation per sound (more harmonics, it cuts through small speakers). Variation: every hit comes out slightly different (pitch, decay, tone, filter and level at random), for living, IDM-style drums; 0 = every hit the same. 909 with your own samples: put ch.wav, oh.wav and ride.wav in the samples/909 folder and the 909 plays them instead of its synthesized cymbals."));
       if (k808) card.append(el("p", { class: "hint" }, `808: no Sweep, Filter or Velocity (every hit plays the same). One hi-hat: note ${ST["d.l5.note"]} plays it closed, note ${ST["d.l6.note"]} open; same sound, the open one plays as if Decay were 30 % higher. Snap below 30 % also softens the attack. Clap: Pitch moves its tone, Snap = how hard the hands hit against the room.`));
       if (drm) card.append(el("p", { class: "hint" }, "DRM (Vermona DRM1 MKIII emulation): each sound is a DRM channel with its own panel controls. Hi-hats have two notes, like the DRM: HI HAT 1 = its note closed, note + 2 open; HI HAT 2 = its note open, note + 2 closed. Velocity has no effect (the DRM's TRIG plays at 75 %)."));
     } else {

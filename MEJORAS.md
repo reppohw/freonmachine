@@ -8,6 +8,11 @@
 - [ ] Fase 4: roles (quién controla qué).
 - [ ] La voz de Jorge por la red (es audio: necesita su propio canal).
 
+## Baterías más IDM (5-12-2026)
+- [x] **Variation** por sonido (fila extra, todos los kits): cada golpe varía al azar afinación, caída, timbre, filtro y nivel.
+- [ ] Que Jorge lo pruebe con el Oxi (ratchets, probabilidad, pistas de distinta longitud) y diga si quiere más o menos recorrido.
+- [ ] Ideas si hace falta más: **Roll** (redobles que suben o bajan de tono, el «drill») y glitch solo para la batería (repeat, bitcrush, reverse).
+
 ## MIDI Learn (3-12-2026)
 - [x] Botón MIDI Learn: tocar un knob o botón de la pantalla y mover un control lo asigna (encima del mapa fijo; los knobs de los sintes por posición). Lista en Ajustes con mínimo, máximo y borrar. Archivo `freon-midilearn.json`.
 - [x] Probado con una controladora de verdad (Jorge, 3-12-2026).

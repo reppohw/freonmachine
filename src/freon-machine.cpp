@@ -109,8 +109,8 @@ inline float chBaseGain(int ch, int eng) {
     if (ch >= CH_T0 && ch < CH_T0 + 3 && eng >= 0 && eng < E_COUNT) db += kTrkEngDb[ch - CH_T0][eng];
     return std::pow(10.0f, db / 20.0f);
 }
-constexpr int kNLane = 24;
-const char* kLaneKeys[kNLane] = {"tune", "decay", "snap", "filt", "reso", "sweep", "level", "pan", "vel", "tone", "color", "shape", "contour", "mute", "note", "out", "drive", "k0", "k1", "k2", "k3", "k4", "k5", "k6"};   // k0-k6: los 7 mandos de la DRM
+constexpr int kNLane = 25;
+const char* kLaneKeys[kNLane] = {"tune", "decay", "snap", "filt", "reso", "sweep", "level", "pan", "vel", "tone", "color", "shape", "contour", "mute", "note", "out", "drive", "k0", "k1", "k2", "k3", "k4", "k5", "k6", "var"};   // k0-k6: los 7 mandos de la DRM; var: Variation
 // Los 8 knobs de cada sonido según el kit (el 9.º va en la fila extra, junto al pan). Mismo orden en la web y en la controladora.
 inline const char* const* drumSlots(int uiKit, const char*& extra) {
     // Misma posición, misma función en todos los kits: nivel, afinación, duración, timbre, golpe, barrido, filtro, resonancia.
@@ -404,7 +404,7 @@ struct Audio {
                 switch (c.b) { case 0: L.tune = c.v; break; case 1: L.decay = c.v; break; case 2: L.snap = c.v; break; case 3: L.filt = std::clamp(c.v, -1.0f, 1.0f); break; case 4: L.reso = c.v; break;
                                case 5: L.sweep = c.v; break; case 6: L.level = c.v; break; case 7: L.pan = c.v; break; case 8: L.vel = c.v; break; case 9: L.tone = c.v; break; case 10: L.color = c.v; break;
                                case 11: L.shape = c.v; break; case 12: L.contour = c.v; break; case 13: L.mute = c.v >= 0.5f; break; case 14: L.note = std::clamp(static_cast<int>(c.v), 0, 127); break;
-                               case 15: L.out = std::clamp(static_cast<int>(c.v), 0, 2); break; case 16: L.drive = std::clamp(c.v, 0.0f, 1.0f); break; default: if (c.b >= 17 && c.b < 24) L.k[c.b - 17] = std::clamp(c.v, 0.0f, 1.0f); break; }
+                               case 15: L.out = std::clamp(static_cast<int>(c.v), 0, 2); break; case 16: L.drive = std::clamp(c.v, 0.0f, 1.0f); break; case 24: L.var = std::clamp(c.v, 0.0f, 1.0f); break; default: if (c.b >= 17 && c.b < 24) L.k[c.b - 17] = std::clamp(c.v, 0.0f, 1.0f); break; }
                 break; }
             case K_SUB: switch (c.b) { case 0: subCh = static_cast<int>(c.v); subHeld.clear(); subUpdate(); break; case 1: subOn = c.v >= 0.5f; subUpdate(); break; case 2: subOct = c.v; subUpdate(); break;
                                        case 3: subTone = c.v; break; case 4: subGlide = c.v; break; case 5: subVol = c.v; break; case 6: subMode = c.v >= 0.5f ? 1 : 0; subHeld.clear(); subUpdate(); break; case 7: subSrc = std::clamp(static_cast<int>(c.v), 1, NT - 1); subHeld.clear(); subUpdate(); break; } break;
@@ -1082,7 +1082,7 @@ struct Control {
             const std::string L = "d.l" + std::to_string(l) + ".";
             st[L + "tune"] = 0; st[L + "decay"] = 0.5f; st[L + "snap"] = 0.5f; st[L + "filt"] = 0; st[L + "reso"] = 0.2f; st[L + "sweep"] = 0.5f; st[L + "level"] = 0.75f; st[L + "pan"] = 0; st[L + "vel"] = 0.8f;
             st[L + "tone"] = 0.5f; st[L + "color"] = kCycColor[l]; st[L + "shape"] = kCycShape[l]; st[L + "contour"] = kCycContour[l];
-            st[L + "mute"] = 0; st[L + "note"] = static_cast<float>(N[l]); st[L + "out"] = static_cast<float>(kLaneOut[l]); st[L + "drive"] = 0;
+            st[L + "mute"] = 0; st[L + "note"] = static_cast<float>(N[l]); st[L + "out"] = static_cast<float>(kLaneOut[l]); st[L + "drive"] = 0; st[L + "var"] = 0;
             // DRM: valores de partida de cada canal (los de la emulación de Fable): Kick, Snare, Clap, MULTI, DRUM 1, HH 1, HH 2, DRUM 2
             static const float kDrm[8][7] = {{0.35f, 0.25f, 0.45f, 0.3f, 0.3f, 0.25f, 0.35f}, {0.3f, 0.3f, 0.4f, 0.6f, 0.6f, 0.55f, 0.35f}, {0.35f, 0.4f, 0.4f, 0.45f, 0.5f, 0.55f, 0.3f},
                 {0.4f, 0.63f, 0.5f, 0.3f, 0.61f, 0.0f, 0.3f}, {0.45f, 0.35f, 0.68f, 0.3f, 0.0f, 0.3f, 0.2f}, {0.35f, 0.6f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f}, {0.55f, 0.6f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f},
@@ -3361,6 +3361,7 @@ int renderTest(const std::string& path) {
         au->cmds.push({K_ENG, 3, 0, 0, static_cast<float>((kit + 2) % 5)});
         run(32, [&](int s) {
             const int D[8] = {36, 38, 39, 37, 45, 42, 46, 56};
+            if (s == 16 || s == 0) for (int l = 0; l < 8; ++l) au->cmds.push({K_LANE, static_cast<int16_t>(l), 24, 0, s == 16 ? 0.7f : 0.0f});   // la 2.ª mitad, con Variation
             if (s % 4 == 0) note(0, D[0], 120);
             if (s % 8 == 4) note(0, D[1], 110);
             if (s % 2 == 0) note(0, D[5], 80);

@@ -15,7 +15,7 @@ Instruments, Live, Mixer y Settings, con **todos** los parámetros a la vista.
 
 ### Instrumentos
 
-- **T1 Batería:** 8 sonidos y 5 kits. Hay botón de reset por sonido y para todo el kit (no toca las notas MIDI). Debajo de cada sonido están el silencio y el canal de mezcla (Bombo, Caja o Resto). Los kits:
+- **T1 Batería:** 8 sonidos y 5 kits. Hay botón de reset por sonido y para todo el kit (no toca las notas MIDI). Debajo de cada sonido están el silencio y el canal de mezcla (Bombo, Caja o Resto). En la fila extra de todos los kits está **Variation** (5-12-2026): cada golpe sale un poco distinto, al azar (afinación, caída, timbre, filtro y nivel), para baterías vivas al estilo IDM. A 0 todos los golpes son iguales; a tope, hasta ±2 semitonos, la caída de ×0,57 a ×1,74 y ±3 dB, aunque casi siempre se mueve mucho menos. No tiene CC fijo: se asigna con MIDI Learn. En el ensayo en red cada máquina sortea lo suyo, así que los golpes no salen idénticos en las dos. Los kits:
   - **808 y 909:** bombo, caja, toms y rim con los modelos de Mutable Instruments **Plaits**. Hi-hats, ride 909 y claps con voz propia basada en los circuitos: los hi-hats de Plaits salían con ruido muestreado y sin agudos.
     - Knobs: Level, Pitch, Decay, Tone (el TONE de la 808/909, o el brillo en hats y clap), Snap, Sweep, Filter, Reso, y en la fila extra Velocity y Pan.
     - **Snap:** golpe de ataque en bombo, tom y rim; el «snappy» (los bordones) en la caja; ruido en los hihats; número de manos en el clap.

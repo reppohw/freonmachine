@@ -213,6 +213,7 @@ struct DrumLane {
     float tune = 0, decay = 0.5f, snap = 0.5f, filt = 0, reso = 0.2f, sweep = 0.5f, level = 0.75f, pan = 0.0f, vel = 0.8f;
     float tone = 0.5f, color = 0.5f, shape = 0.5f, contour = 0.5f;
     float drive = 0.0f;   // ya no se toca desde fuera
+    float var = 0.0f;     // Variation: cada golpe un poco distinto (afinación, caída, timbre, filtro y nivel al azar); 0 = siempre igual
     float k[7] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};   // kit DRM: los 7 mandos del canal, en el orden del panel de la DRM1
     bool mute = false; int note = 36, out = 0;
 };
@@ -460,7 +461,7 @@ public:
     // kit DRM: sonido → canal de la DRM1 (Kick, Snare, Clap, Rim = MULTI, Tom = DRUM 1, HH cerrado = HI HAT 1, HH abierto = HI HAT 2,
     // Perc = DRUM 2) y sus 7 mandos en el orden del panel
     void drmApply(int l) {
-        const float* q = lane[static_cast<size_t>(l)].k;
+        const DrumLane E = eff(l); const float* q = E.k;
         switch (l) {
             case 0: { auto& c = dKick_; c.decay = q[0]; c.pitch = q[1]; c.bend = q[2]; c.time = q[3]; c.wave = q[4]; c.noise = q[5]; c.attack = q[6]; break; }
             case 1: { auto& c = dSnare_; c.decayR = q[0]; c.reverb = q[1]; c.decayN = q[2]; c.noise = q[3]; c.attack = q[4]; c.reso = q[5]; c.filter = q[6]; break; }
@@ -471,7 +472,7 @@ public:
         }
     }
     void hitDrm(int l, int vel, int mode) {
-        const DrumLane& L = lane[static_cast<size_t>(l)];
+        roll(l); const DrumLane L = eff(l);
         const float v01 = std::clamp(vel, 1, 127) / 127.0f, vs = std::clamp(L.vel, 0.0f, 1.0f);
         drmApply(l); drm1::Channel* c = dch_[l];
         c->volume = L.level * kitTrim(kit, l); c->pan = 0.5f;   // el paneo lo hace la mezcla de Freon
@@ -483,7 +484,7 @@ public:
         // 808: sin Velocity (suena siempre como un golpe de 110, el nivel medido) y un solo hi-hat: la nota del abierto toca
         // el mismo sonido (carril 5, sus parámetros y su canal) con la caída del abierto (Decay del carril 6)
         if (kit == KIT_P808) { vel = 110; if (l == 6) { hit808Hat(true); return; } if (l == 5) { hit808Hat(false); return; } }
-        const DrumLane& L = lane[static_cast<size_t>(l)];
+        roll(l); const DrumLane L = eff(l);
         const float v01 = std::clamp(vel, 1, 127) / 127.0f, vs = kit == KIT_P808 ? 0.8f : std::clamp(L.vel, 0.0f, 1.0f);
         const float g = (1.0f - vs + vs * std::pow(v01, 1.6f)) * L.level * kitTrim(kit, l);   // velocidad → volumen
         lastVel_[l] = v01;
@@ -517,7 +518,7 @@ public:
         v_[static_cast<size_t>(l)].trigger(r, g);
     }
     void hit808Hat(bool open) {
-        const DrumLane& L = lane[5]; const float v01 = 110.0f / 127.0f, vs = 0.8f;
+        roll(5); const DrumLane L = eff(5); const float v01 = 110.0f / 127.0f, vs = 0.8f;
         const float g = (1.0f - vs + vs * std::pow(v01, 1.6f)) * L.level * kitTrim(kit, open ? 6 : 5) * (open ? 1.0f : 0.81f);   // cerrado: −1,8 dB, al nivel de antes
         // un solo Decay: el abierto es el mismo knob un 30 % más arriba. Curva de 4 ms a 3 s (a la mitad, unos 35 ms; abierto, unos 0,4 s)
         const float d = std::min(1.0f, L.decay + (open ? 0.3f : 0.0f)), tau = 0.004f * std::exp(6.62f * std::pow(d, 1.6f));
@@ -544,7 +545,7 @@ public:
             if (!any) continue;
             // filtro por sonido: paso bajo (a la izquierda) o paso alto (a la derecha), con resonancia;
             // con velocidad, el paso bajo se abre más al tocar fuerte
-            const DrumLane& L = lane[static_cast<size_t>(l)];
+            const DrumLane L = eff(l);
             if (kit != KIT_P808 && std::fabs(L.filt) > 0.02f) {   // la 808 no lleva filtro
                 const bool hp = L.filt > 0;
                 float fc = hp ? 12.0f * std::exp2(L.filt * 10.5f) : 20000.0f * std::exp2(L.filt * 9.5f);
@@ -560,6 +561,36 @@ public:
         }
     }
 private:
+    // ---- Variation: al golpear, cada sonido saca 5 números al azar (−1..1, casi siempre pequeños) y los guarda hasta el
+    // siguiente golpe; el sonido que se oye es el del knob más esos desvíos por Variation (así, con Variation a 0, todo queda
+    // como siempre, también lo que ya está sonando). A tope: ±2 semitonos, caída ×0,57..×1,74, timbre ±0,25, filtro ±0,15, ±3 dB
+    // Mismo orden de golpes = mismos números: el render sale siempre igual
+    struct Vr { float st = 0, dec = 0, tim = 0, flt = 0, lvl = 0; };
+    float rnd() { rs_ ^= rs_ << 13; rs_ ^= rs_ >> 17; rs_ ^= rs_ << 5; return static_cast<float>(rs_ >> 8) * (1.0f / 16777216.0f); }
+    float tri() { return rnd() + rnd() - 1.0f; }   // −1..1, más a menudo cerca de 0
+    void roll(int l) {
+        Vr& v = vr_[l];
+        if (lane[static_cast<size_t>(l)].var <= 0.0f) { v = Vr{}; return; }
+        v.st = tri(); v.dec = tri(); v.tim = tri(); v.flt = tri(); v.lvl = tri();
+    }
+    DrumLane eff(int l) const {
+        DrumLane L = lane[static_cast<size_t>(l)];
+        const float a = std::clamp(L.var, 0.0f, 1.0f); if (a <= 0.0f) return L;
+        const Vr& v = vr_[l];
+        L.tune += a * 2.0f * v.st;
+        L.decay = std::clamp(L.decay * std::exp2(a * 0.8f * v.dec), 0.0f, 1.0f);
+        L.tone = std::clamp(L.tone + a * 0.25f * v.tim, 0.0f, 1.0f);
+        L.color = std::clamp(L.color + a * 0.25f * v.tim, 0.0f, 1.0f);
+        L.snap = std::clamp(L.snap + a * 0.15f * v.tim, 0.0f, 1.0f);
+        if (std::fabs(L.filt) > 0.02f) L.filt = std::clamp(L.filt + a * 0.15f * v.flt, -1.0f, 1.0f);
+        L.level *= std::pow(10.0f, a * 3.0f * v.lvl / 20.0f);
+        // DRM: Decay (mando 1) y su afinación (el mando PITCH de cada canal; la caja y el clap no tienen)
+        L.k[0] = std::clamp(L.k[0] + a * 0.12f * v.dec, 0.0f, 1.0f);
+        static const int kPit[8] = {1, -1, -1, 1, 1, 6, 6, 1};
+        if (kPit[l] >= 0) L.k[kPit[l]] = std::clamp(L.k[kPit[l]] + a * 0.08f * v.st, 0.0f, 1.0f);
+        return L;
+    }
+    Vr vr_[8]; uint32_t rs_ = 0x9e3779b9u;
     // ---- 808 y 909 (Plaits). Snap y Sweep según el sonido: ver hitPlaits.
     struct PSpec { int model; float hz, decMul, gain; };
     static PSpec plaitsSpec(int kit, int l) {
@@ -606,7 +637,7 @@ private:
         if (l == 6) { pchoke_ = false; pcg_ = 1.0f; }
     }
     void renderPlaits(int l, float* o, int n) {
-        const DrumLane& L = lane[static_cast<size_t>(l)];
+        const DrumLane L = eff(l);
         const PSpec ps = plaitsSpec(kit == KIT_P909 ? KIT_P909 : KIT_P808, l);
         const float hz = ps.hz * semi(L.tune);
         float buf[256]; float peak = 0.0f;
