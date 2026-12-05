@@ -447,7 +447,7 @@ public:
         for (int i = 0; i < 8; ++i) { auto& L = lane[static_cast<size_t>(i)]; L.note = N[i]; L.out = kLaneOut[i];
             L.color = kCycColor[i]; L.shape = kCycShape[i]; L.sweep = 0.5f; L.contour = kCycContour[i]; }
     }
-    void prepare(float sr) { sr_ = sr; for (auto* c : dch_) c->prepare(sr); for (auto& v : v_) v.prepare(sr); for (auto& c : cy_) c.sr = sr; for (auto& c : cl_) c.sr = sr; for (auto& c : cb_) c.sr = sr; for (auto& h : ht_) h.sr = sr; }
+    void prepare(float sr) { sr_ = sr; pgK_ = 1.0f - std::exp(-1.0f / (0.001f * sr)); for (auto* c : dch_) c->prepare(sr); for (auto& v : v_) v.prepare(sr); for (auto& c : cy_) c.sr = sr; for (auto& c : cl_) c.sr = sr; for (auto& c : cb_) c.sr = sr; for (auto& h : ht_) h.sr = sr; }
     // devuelve el carril que suena con esa nota (o -1)
     int noteOn(int note, int vel) {
         for (int l = 0; l < 8; ++l) if (lane[static_cast<size_t>(l)].note == note) { hit(l, vel); return l; }
@@ -634,9 +634,12 @@ private:
             const float* t = l == 0 ? kB : kT; const float x = std::clamp(L.snap, 0.0f, 1.0f) * 10.0f; const int i = std::min(9, static_cast<int>(x));
             sc = std::pow(10.0f, -(t[i] + (t[i + 1] - t[i]) * (x - i)) / 20.0f);
         }
-        pg_[l] = g * ps.gain * sc; pchoke6_ = l == 6 ? false : pchoke6_;
+        // si el sonido aún suena (cola larga, sobre todo con Variation), el nivel nuevo llega en ~1 ms y sin ataque suave:
+        // cortar de golpe la cola anterior era un clic
+        const bool ringing = plife_[l] > 0 && ppk_[l] > 1e-3f;
+        pgT_[l] = g * ps.gain * sc; if (!ringing) pg_[l] = pgT_[l]; pchoke6_ = l == 6 ? false : pchoke6_;
         // 808: por debajo del 30 % el Snap sigue ablandando el golpe con una entrada de hasta 8 ms (antes se quedaba en el mínimo de Plaits)
-        { const float r = !k9 && l != 6 ? std::max(0.0f, 0.3f - L.snap) / 0.3f : 0.0f; pa_[l] = r > 0 ? 0.0f : 1.0f; paInc_[l] = r > 0 ? 1.0f / (r * 0.008f * sr_) : 0.0f; }
+        { const float r = !k9 && l != 6 && !ringing ? std::max(0.0f, 0.3f - L.snap) / 0.3f : 0.0f; pa_[l] = r > 0 ? 0.0f : 1.0f; paInc_[l] = r > 0 ? 1.0f / (r * 0.008f * sr_) : 0.0f; }
         plife_[l] = static_cast<int>(sr_ * (0.15f + 6.0f * L.decay * ps.decMul));
         if (l == 6) { pchoke_ = false; pcg_ = 1.0f; }
     }
@@ -653,13 +656,14 @@ private:
             const float tn = l == 0 && kit != KIT_P909 ? std::pow(L.tone, 1.737f) : L.tone;
             pv_[l].render(buf, k, sr_, hz, tn, std::clamp(L.decay * ps.decMul, 0.0f, 1.0f), L.snap, kit == KIT_P909 ? L.sweep : 0.5f);   // 808 sin Sweep
             for (int i = 0; i < k; ++i) {
+                pg_[l] += (pgT_[l] - pg_[l]) * pgK_;
                 float x = buf[i] * pg_[l];
                 if (pa_[l] < 1.0f) { x *= pa_[l] * pa_[l]; pa_[l] = std::min(1.0f, pa_[l] + paInc_[l]); }
                 if (l == 6 && pchoke_) { pcg_ *= 0.995f; x *= pcg_; }
                 o[off + i] += x; peak = std::max(peak, std::fabs(x));
             }
         }
-        plife_[l] -= n;
+        plife_[l] -= n; ppk_[l] = peak;
         if ((l == 6 && pchoke_ && pcg_ < 1e-3f) || (plife_[l] < static_cast<int>(sr_ * 0.1f) && peak < 1e-5f)) plife_[l] = 0;
     }
     // ---- FM al estilo Model:Cycles
@@ -673,7 +677,7 @@ private:
         cy_[l].trigger(M[l], F[l] * semi(L.tune), std::clamp(L.decay * DM[l], 0.0f, 1.0f), col, L.shape, L.sweep, L.contour, L.snap, g * G[l]);
     }
     std::array<DrumVoice, 8> v_; float sr_ = 48000, lastVel_[8] = {0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f}, fs_[8][2] = {};
-    pd::Drum pv_[8]; float pg_[8] = {}, pa_[8] = {1, 1, 1, 1, 1, 1, 1, 1}, paInc_[8] = {}; int plife_[8] = {}; bool pchoke_ = false, pchoke6_ = false; float pcg_ = 1.0f;
+    pd::Drum pv_[8]; float pg_[8] = {}, pgT_[8] = {}, ppk_[8] = {}, pgK_ = 0.02f, pa_[8] = {1, 1, 1, 1, 1, 1, 1, 1}, paInc_[8] = {}; int plife_[8] = {}; bool pchoke_ = false, pchoke6_ = false; float pcg_ = 1.0f;
     CycVoice cy_[8]; ClapVoice cl_[8]; CowbellVoice cb_[8]; HatVoice ht_[8]; SmpVoice sv_[8];
     drm1::Kick dKick_; drm1::Snare dSnare_; drm1::Clap dClap_; drm1::Multi dMulti_; drm1::Drum dDrum1_, dDrum2_; drm1::HiHat dHH1_, dHH2_;
     drm1::Channel* dch_[8] = {&dKick_, &dSnare_, &dClap_, &dMulti_, &dDrum1_, &dHH1_, &dHH2_, &dDrum2_};
