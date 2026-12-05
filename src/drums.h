@@ -447,7 +447,7 @@ public:
         for (int i = 0; i < 8; ++i) { auto& L = lane[static_cast<size_t>(i)]; L.note = N[i]; L.out = kLaneOut[i];
             L.color = kCycColor[i]; L.shape = kCycShape[i]; L.sweep = 0.5f; L.contour = kCycContour[i]; }
     }
-    void prepare(float sr) { sr_ = sr; pgK_ = 1.0f - std::exp(-1.0f / (0.001f * sr)); for (auto* c : dch_) c->prepare(sr); for (auto& v : v_) v.prepare(sr); for (auto& c : cy_) c.sr = sr; for (auto& c : cl_) c.sr = sr; for (auto& c : cb_) c.sr = sr; for (auto& h : ht_) h.sr = sr; }
+    void prepare(float sr) { sr_ = sr; pgK_ = 1.0f - std::exp(-1.0f / (0.001f * sr)); pofK_ = 1.0f / (0.004f * sr); for (auto* c : dch_) c->prepare(sr); for (auto& v : v_) v.prepare(sr); for (auto& c : cy_) c.sr = sr; for (auto& c : cl_) c.sr = sr; for (auto& c : cb_) c.sr = sr; for (auto& h : ht_) h.sr = sr; }
     // devuelve el carril que suena con esa nota (o -1)
     int noteOn(int note, int vel) {
         for (int l = 0; l < 8; ++l) if (lane[static_cast<size_t>(l)].note == note) { hit(l, vel); return l; }
@@ -563,8 +563,8 @@ public:
 private:
     // ---- Variation: al golpear, cada sonido saca 5 números al azar (−1..1, casi siempre pequeños) y los guarda hasta el
     // siguiente golpe; el sonido que se oye es el del knob más esos desvíos por Variation (así, con Variation a 0, todo queda
-    // como siempre, también lo que ya está sonando). Curva m = a + 3·a⁴: hasta la mitad es sutil (m 0,7: ±1,4 semitonos, ±2 dB)
-    // y a tope se vuelve loca (m 4: ±8 semitonos, caída de ×0,1 a ×9, timbre y filtro de punta a punta, ±6 dB), y además
+    // como siempre, también lo que ya está sonando). Curva m = a + 3·a⁴: hasta la mitad es sutil (m 0,7: ±1,4 semitonos, hasta −2 dB)
+    // y a tope se vuelve loca (m 4: ±8 semitonos, caída de ×0,1 a ×9, timbre y filtro de punta a punta, hasta −6 dB), y además
     // los sorteos se van repartiendo por igual en vez de quedarse cerca del centro (más golpes extremos)
     // Mismo orden de golpes = mismos números: el render sale siempre igual
     struct Vr { float st = 0, dec = 0, tim = 0, flt = 0, lvl = 0; };
@@ -587,7 +587,7 @@ private:
         L.color = std::clamp(L.color + m * 0.25f * v.tim, 0.0f, 1.0f);
         L.snap = std::clamp(L.snap + m * 0.15f * v.tim, 0.0f, 1.0f);
         if (std::fabs(L.filt) > 0.02f) L.filt = std::clamp(L.filt + m * 0.15f * v.flt, -1.0f, 1.0f);
-        L.level *= std::pow(10.0f, std::min(m, 2.0f) * 3.0f * v.lvl / 20.0f);
+        L.level *= std::pow(10.0f, std::min(m, 2.0f) * 1.5f * (v.lvl - 1.0f) / 20.0f);   // solo hacia abajo (hasta −6 dB): nunca más fuerte que el knob
         // DRM: Decay (mando 1) y su afinación (el mando PITCH de cada canal; la caja y el clap no tienen)
         L.k[0] = std::clamp(L.k[0] + m * 0.12f * v.dec, 0.0f, 1.0f);
         static const int kPit[8] = {1, -1, -1, 1, 1, 6, 6, 1};
@@ -624,8 +624,13 @@ private:
         }
         if (l == 7 && !k9) { cb_[l].trigger(g * 0.7f, L.tune, L.decay, L.tone); return; }
         const PSpec ps = plaitsSpec(kit, l);
-        pv_[l].setModel(ps.model);
-        pv_[l].trigger(std::clamp((1.0f - vs) * 0.6f + vs * v01, 0.0f, 1.0f));   // velocidad → acento de Plaits (más golpe y brillo)
+        // con Variation, volver a golpear un sonido que aún suena (redobles) usa la otra voz: la anterior se apaga en 4 ms con
+        // lo que tenía. Disparar encima de la misma voz sumaba la cola y el golpe nuevo con otra afinación y otro click, y a veces
+        // en fase: picos de hasta +8 dB que hacían saltar los limitadores (el «atasco» con clics)
+        const bool ringing0 = plife_[l] > 0 && ppk_[l] > 1e-3f, fresh = ringing0 && lane[static_cast<size_t>(l)].var > 0.0f;
+        if (fresh) { po_[l] = true; pof_[l] = 1.0f; poG_[l] = pg_[l] * pa_[l] * pa_[l]; poz_[l] = pz_[l]; pc_[l] ^= 1; }
+        pvc(l).setModel(ps.model);
+        pvc(l).trigger(std::clamp((1.0f - vs) * 0.6f + vs * v01, 0.0f, 1.0f));   // velocidad → acento de Plaits (más golpe y brillo)
         // 808: el Snap (FM de ataque de Plaits) también cambiaba el volumen: el bombo de −11,6 dB (Snap 0) a +3,7 dB (Snap 1)
         // y el tom de −3,6 a +3,8, frente a Snap 0,5 (medido, ponderación K). Se compensa con lo medido: ahora Snap es golpe, no volumen
         float sc = 1.0f;
@@ -636,7 +641,7 @@ private:
         }
         // si el sonido aún suena (cola larga, sobre todo con Variation), el nivel nuevo llega en ~1 ms y sin ataque suave:
         // cortar de golpe la cola anterior era un clic
-        const bool ringing = plife_[l] > 0 && ppk_[l] > 1e-3f;
+        const bool ringing = ringing0 && !fresh;
         pgT_[l] = g * ps.gain * sc; if (!ringing) pg_[l] = pgT_[l]; pchoke6_ = l == 6 ? false : pchoke6_;
         // 808: por debajo del 30 % el Snap sigue ablandando el golpe con una entrada de hasta 8 ms (antes se quedaba en el mínimo de Plaits)
         { const float r = !k9 && l != 6 && !ringing ? std::max(0.0f, 0.3f - L.snap) / 0.3f : 0.0f; pa_[l] = r > 0 ? 0.0f : 1.0f; paInc_[l] = r > 0 ? 1.0f / (r * 0.008f * sr_) : 0.0f; }
@@ -654,7 +659,12 @@ private:
             // bombo 808: Tone es el click (cuánto impulso de ataque pasa). Medido: de 0,5 a 0,3 el click baja 9 dB y el cuerpo
             // 0,3 dB. Curva para que el knob a la mitad dé 0,3 (Jorge: tenía demasiado click) y a tope siga llegando a 1
             const float tn = l == 0 && kit != KIT_P909 ? std::pow(L.tone, 1.737f) : L.tone;
-            pv_[l].render(buf, k, sr_, hz, tn, std::clamp(L.decay * ps.decMul, 0.0f, 1.0f), L.snap, kit == KIT_P909 ? L.sweep : 0.5f);   // 808 sin Sweep
+            pz_[l] = {hz, tn, std::clamp(L.decay * ps.decMul, 0.0f, 1.0f), L.snap, kit == KIT_P909 ? L.sweep : 0.5f};   // 808 sin Sweep
+            const PZ& z = pz_[l]; pvc(l).render(buf, k, sr_, z.hz, z.tn, z.dec, z.a, z.b);
+            if (po_[l]) {   // la voz anterior se apaga (redobles con Variation)
+                float b2[256]; const PZ& q = poz_[l]; pvc(l, true).render(b2, k, sr_, q.hz, q.tn, q.dec, q.a, q.b);
+                for (int i = 0; i < k; ++i) { if (pof_[l] <= 0.0f) { po_[l] = false; break; } o[off + i] += b2[i] * poG_[l] * pof_[l]; pof_[l] -= pofK_; }
+            }
             for (int i = 0; i < k; ++i) {
                 pg_[l] += (pgT_[l] - pg_[l]) * pgK_;
                 float x = buf[i] * pg_[l];
@@ -677,7 +687,9 @@ private:
         cy_[l].trigger(M[l], F[l] * semi(L.tune), std::clamp(L.decay * DM[l], 0.0f, 1.0f), col, L.shape, L.sweep, L.contour, L.snap, g * G[l]);
     }
     std::array<DrumVoice, 8> v_; float sr_ = 48000, lastVel_[8] = {0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f}, fs_[8][2] = {};
-    pd::Drum pv_[8]; float pg_[8] = {}, pgT_[8] = {}, ppk_[8] = {}, pgK_ = 0.02f, pa_[8] = {1, 1, 1, 1, 1, 1, 1, 1}, paInc_[8] = {}; int plife_[8] = {}; bool pchoke_ = false, pchoke6_ = false; float pcg_ = 1.0f;
+    pd::Drum pv_[8], pv2_[8]; struct PZ { float hz = 50, tn = 0.5f, dec = 0.5f, a = 0.5f, b = 0.5f; } pz_[8], poz_[8]; int pc_[8] = {}; bool po_[8] = {}; float pof_[8] = {}, poG_[8] = {}, pofK_ = 0.005f;
+    pd::Drum& pvc(int l, bool old = false) { return (pc_[l] ^ (old ? 1 : 0)) ? pv2_[l] : pv_[l]; }
+    float pg_[8] = {}, pgT_[8] = {}, ppk_[8] = {}, pgK_ = 0.02f, pa_[8] = {1, 1, 1, 1, 1, 1, 1, 1}, paInc_[8] = {}; int plife_[8] = {}; bool pchoke_ = false, pchoke6_ = false; float pcg_ = 1.0f;
     CycVoice cy_[8]; ClapVoice cl_[8]; CowbellVoice cb_[8]; HatVoice ht_[8]; SmpVoice sv_[8];
     drm1::Kick dKick_; drm1::Snare dSnare_; drm1::Clap dClap_; drm1::Multi dMulti_; drm1::Drum dDrum1_, dDrum2_; drm1::HiHat dHH1_, dHH2_;
     drm1::Channel* dch_[8] = {&dKick_, &dSnare_, &dClap_, &dMulti_, &dDrum1_, &dHH1_, &dHH2_, &dDrum2_};
