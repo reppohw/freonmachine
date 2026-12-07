@@ -106,7 +106,11 @@ public:
             const float oct = (note1 - 60.0f) / 12.0f * kt + p.egAmt * 5.0f * fe * (0.6f + 0.4f * vs) + (p.modDst == 1 ? m * 4.0f : 0.0f);
             const bool dv = p.ladder == 1; if (dv != dvK_) { dvK_ = dv; lad_.reset(); dvl_.reset(); cutK_ = -1; }   // al cambiar de modelo, sin restos del otro
             if (oct != octK_ || cut != cutK_ || res != resK_) { octK_ = oct; cutK_ = cut; resK_ = res; if (dv) dvl_.set(cut * std::exp2(oct), res * 1.08f); else lad_.set(cut * std::exp2(oct), res * 1.08f); }
-            const float drive = 1.0f + ol * 9.0f, comp = 1.0f / std::sqrt(drive);
+            // Overload como en el circuito del Phatty (análisis de atosynth, 2024-2025): ganancia antes del filtro de ×1 a ×3 con un recorte
+            // algo distinto en cada mitad de la onda, y más ganancia después del filtro que satura la salida (esa suciedad el filtro ya no
+            // la quita). Antes era ×1..×10 antes del filtro y con el nivel compensado: a partir del 25 % ya no cambiaba nada (Jorge, 7-12-2026).
+            // Nivel igualado: el GRINDMYBASS (Overload 0,54) suena 0,6 dB más que antes; con Overload a 0 el sonido es idéntico al de antes
+            const float olG = 1.0f + 2.0f * ol, olA = 0.3f * ol, olP = 1.0f + 1.5f * ol, olW = std::min(1.0f, ol / 0.15f), olM = (1.0f - 0.35f * ol) / std::sqrt(olP);
             const float w1 = std::clamp(p.wave1 + wm, 0.0f, 1.0f), w2 = std::clamp(p.wave2 + wm, 0.0f, 1.0f);
             float os[2];
             for (float& o : os) {
@@ -115,8 +119,9 @@ public:
                 if (p.sync && wrap) ph2_ = ph1_ * (dt2 / dt1);   // sync duro: el osc 2 vuelve a empezar con el 1
                 const float a = wave(w1, ph1_, dt1), b = wave(w2, ph2_, dt2); o2last_ = b;
                 const float mix = (p.lvl1 * a + p.lvl2 * b) * 0.5f;
-                const float x = softClip(mix * drive) * comp * 1.4f;   // Overload: la entrada del filtro se satura
+                const float v = mix * olG, x = (v >= 0.0f ? softClip(v) : softClip(v / (1.0f - olA)) * (1.0f - olA)) * 1.4f;   // Overload: antes del filtro
                 o = (dv ? dvl_.process(x, p.poles) * (1.0f + 0.7f * dvl_.resQ) : lad_.process(x, p.poles) * (1.0f + 0.7f * lad_.resQ)) * 0.8f;
+                if (ol > 0.0f) o += (softClip(o * olP) * olM - o) * olW;   // Overload: después del filtro
             }
             float y = dec_.process(os[0], os[1]) * ae * vol * vol * vs;
             const float hp = y - hpX_ + 0.9995f * hpY_; hpX_ = y; hpY_ = hp;
