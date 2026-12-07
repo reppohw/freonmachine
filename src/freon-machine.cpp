@@ -2234,7 +2234,11 @@ struct Control {
         }
         // efecto del máster al cerrar la frase (si no lo estás usando tú)
         const auto libre = [this](const char* k) { return std::fabs(st[k]) < 0.01f; };
-        switch (kFx_) {
+        // se suelta ~60 ms antes del 1 del compás siguiente (lo que tardan el aviso al audio y el suavizado de los efectos),
+        // para caer limpio en el 1 (Jorge, 7-12-2026)
+        const double lead = 0.06 * static_cast<double>(au.bpmPub.load()) / 15.0;   // en semicorcheas
+        if (inP >= 128.0 - lead) { for (const char* m : {"m.rep", "m.rSize", "m.gate", "m.gdiv", "m.throw", "m.filt", "m.riser"}) kBack(m); }
+        else switch (kFx_) {
             case 0: if (inP >= 124 && libre("m.rep")) { kSend("m.rSize", 4); kSend("m.rep", 1); } break;                 // último tiempo: repeat a semicorcheas
             case 1: if (inP >= 120 && libre("m.gate")) { kSend("m.gdiv", 2); kSend("m.gate", 0.85f); } break;           // dos últimos tiempos: gater
             case 2: if (inP >= 126 && libre("m.throw")) kSend("m.throw", 1); break;                                      // la última corchea, al delay
