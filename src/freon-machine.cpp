@@ -266,7 +266,7 @@ struct Audio {
     std::atomic<uint64_t> calls{0}; std::atomic<unsigned> xruns{0}, late{0};      // vigilante: el audio sigue vivo
     std::atomic<unsigned> blkFrames{256};   // tamaño del bloque de la interfaz abierta (para saber cuántas llamadas por segundo son normales)
     std::atomic<float> bpmPub{120}; std::atomic<bool> clkPub{false}, runPub{false};   // copias seguras para el hilo de control
-    std::atomic<int> act[NT]; std::atomic<int> dact[8]; std::atomic<unsigned> drumHits{0}; std::atomic<int> sact[kPads];   // drumHits: golpes que suenan (para el Kaks automático)
+    std::atomic<int> act[NT]; std::atomic<int> dact[8]; std::atomic<unsigned> drumHits{0}, noteHits{0}; std::atomic<int> sact[kPads];   // drumHits: golpes que suenan; noteHits: notas de cualquier pista (para el Kaks automático)
     // visuales (ui/nevera.html): copia del máster y golpes, solo mientras hay una pantalla de visuales conectada.
     // vhit: bits 0-7 sonidos de batería, 8-11 pistas, 12 sampler. posPub: posición del reloj en semicorcheas
     rec::DiskRing vring; std::atomic<bool> visOn{false}; std::atomic<uint32_t> vhit{0}; std::atomic<double> posPub{0};
@@ -361,7 +361,7 @@ struct Audio {
     }
     void noteOn(int t, int n, int v) {
         if (t < 0 || t >= NT) return;
-        act[t] = 1; vhit.fetch_or(1u << (8 + t), std::memory_order_relaxed);
+        act[t] = 1; vhit.fetch_or(1u << (8 + t), std::memory_order_relaxed); noteHits.fetch_add(1, std::memory_order_relaxed);
         if (t == 0) { const int l = drums.noteOn(n, v); if (l >= 0 && !drums.lane[static_cast<size_t>(l)].mute) { dact[l] = 1; drumHits.fetch_add(1, std::memory_order_relaxed); vhit.fetch_or(1u << l, std::memory_order_relaxed); } return; }
         held[t].add(n); vnote[t].store(n, std::memory_order_relaxed);
         mel[t].noteOn(n, v);
@@ -2200,7 +2200,7 @@ struct Control {
     // estés usando no lo toca.
     struct KMove { const char* k; const char* gate; float v0, v1; double from, to; float curve; };
     std::map<std::string, float> kOut_; std::map<std::string, std::chrono::steady_clock::time_point> kHand_;
-    std::chrono::steady_clock::time_point kLast_{}, kJorgeM_{}, kJorgeB_{};
+    std::chrono::steady_clock::time_point kLast_{}, kJorgeM_{}, kJorgeB_{}, kNoteAt_{}; unsigned kNoteN_ = 0;
     std::mt19937 kRng_{20261207u};
     std::vector<KMove> kMoves_;
     long kPhrase_ = -1, kStep_ = -1, kOctBar_ = -1, kOctBlk_ = -1, kVoiceNext_ = 0, kBrkBar_ = -1;
@@ -2329,7 +2329,10 @@ struct Control {
         kStatus(s);
     }
     void kaksTick() {
-        if (st["kaks.on"] < 0.5f || !au.runPub.load()) {
+        // en marcha: con el Play del reloj, o si llegan reloj y notas (la Freon se reinició con el Oxi ya sonando y no vio su Play)
+        { const unsigned nh = au.noteHits.load(); const auto t = std::chrono::steady_clock::now(); if (nh != kNoteN_) { kNoteN_ = nh; kNoteAt_ = t; } }
+        const bool playing = au.runPub.load() || (au.clkPub.load() && std::chrono::steady_clock::now() - kNoteAt_ < std::chrono::seconds(3));
+        if (st["kaks.on"] < 0.5f || !playing) {
             if (!kOut_.empty() || kBrkHold_ >= 0 || kPhrase_ != -1) { kBackAll(); kBrkFree(); kStatus("off"); }
             kPhrase_ = kStep_ = kOctBar_ = kOctBlk_ = kBrkBar_ = -1; kBrkSince_ = -1;
             return;
