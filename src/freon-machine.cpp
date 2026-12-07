@@ -3600,13 +3600,13 @@ int levelsTest() {
         }
         std::printf("%-10s MEDIA: %.1f dB\n\n", kEng[e].name, sum / std::max(cnt, 1));
     }
-    // batería: un golpe a velocidad 110, ventana de 100 ms
+    // batería: un golpe a velocidad 110 (808: 75), ventana de 100 ms
     static const char* KN[6] = {"808", "909", "FM", "Game Boy", "Exp", "DRM"}; static const int KI[6] = {KIT_P808, KIT_P909, KIT_CYC, KIT_GB, KIT_EXP, KIT_DRM1}; static const char* SN[8] = {"Bombo", "Caja", "Clap", "Rim", "Tom", "HH cer", "HH abi", "Perc"};
     std::printf("%-6s", ""); for (auto* n : KN) std::printf("%14s", n); std::printf("\n");
     for (int l = 0; l < 8; ++l) {
         std::printf("%-6s", SN[l]);
         for (int k = 0; k < 6; ++k) {
-            DrumMachine d; d.prepare(sr); d.kit = KI[k]; d.hit(l, 110);
+            DrumMachine d; d.prepare(sr); d.kit = KI[k]; d.hit(l, KI[k] == KIT_P808 ? 75 : 110);   // 808: 75 suena como el antiguo golpe fijo
             float b[8][256]; float* o[8]; for (int i = 0; i < 8; ++i) o[i] = b[i];
             Shelf sh; BQ hp; sh.set(1, 1500, 4, 0.7f, sr); hp.set(1, 60, 0.7f, sr);
             std::vector<double> win; float pk = 0;

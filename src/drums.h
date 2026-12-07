@@ -484,12 +484,14 @@ public:
     }
     void hit(int l, int vel) {
         if (kit == KIT_DRM1) { hitDrm(l, vel, l == 6 ? 1 : 0); return; }
-        // 808: sin Velocity (suena siempre como un golpe de 110, el nivel medido) y un solo hi-hat: la nota del abierto toca
-        // el mismo sonido (carril 5, sus parámetros y su canal) con la caída del abierto (Decay del carril 6)
-        if (kit == KIT_P808) { vel = 110; if (l == 6) { hit808Hat(true); return; } if (l == 5) { hit808Hat(false); return; } }
+        // 808: un solo hi-hat: la nota del abierto toca el mismo sonido (carril 5, sus parámetros y su canal) con la caída del abierto
+        // (Decay del carril 6). Velocidad (Jorge, 7-12-2026): un golpe de 75 suena exactamente como antes (cuando todo sonaba como uno de
+        // 110, el nivel medido); más fuerte, hasta +5,3 dB a 127; más flojo, más bajo y con menos golpe
+        if (kit == KIT_P808) { if (l == 6) { hit808Hat(true, vel); return; } if (l == 5) { hit808Hat(false, vel); return; } }
         roll(l); const DrumLane L = eff(l);
-        const float v01 = std::clamp(vel, 1, 127) / 127.0f, vs = kit == KIT_P808 ? 0.8f : std::clamp(L.vel, 0.0f, 1.0f);
-        const float g = (1.0f - vs + vs * std::pow(v01, 1.6f)) * L.level * kitTrim(kit, l);   // velocidad → volumen
+        float v01 = std::clamp(vel, 1, 127) / 127.0f; const float vs = kit == KIT_P808 ? 0.8f : std::clamp(L.vel, 0.0f, 1.0f);
+        float g = (1.0f - vs + vs * std::pow(v01, 1.6f)) * L.level * kitTrim(kit, l);   // velocidad → volumen
+        if (kit == KIT_P808) { g *= k808Norm; v01 = v808Tone(vel); }
         lastVel_[l] = v01;
         if (l == 5) { v_[6].choke(); pchoke_ = true; cy_[6].on = false; ht_[6].choke(); sv_[6].choke(sr_); }   // el HH cerrado corta el abierto
         if (kit == KIT_P808 || kit == KIT_P909) { hitPlaits(l, L, v01, vs, g); return; }
@@ -520,9 +522,12 @@ public:
         lastVel_[l] = v01;
         v_[static_cast<size_t>(l)].trigger(r, g);
     }
-    void hit808Hat(bool open) {
-        roll(5); const DrumLane L = eff(5); const float v01 = 110.0f / 127.0f, vs = 0.8f;
-        const float g = (1.0f - vs + vs * std::pow(v01, 1.6f)) * L.level * kitTrim(kit, open ? 6 : 5) * (open ? 1.0f : 0.81f);   // cerrado: −1,8 dB, al nivel de antes
+    // 808: la ganancia de 75 igual a la de antes (110) y el timbre (acento de Plaits) igual al de antes en 75, más o menos golpe alrededor
+    static constexpr float k808Norm = 1.53494f;   // (0,2 + 0,8·(110/127)^1,6) / (0,2 + 0,8·(75/127)^1,6)
+    static float v808Tone(int vel) { return std::clamp(110.0f / 127.0f + (static_cast<float>(std::clamp(vel, 1, 127)) - 75.0f) / 200.0f, 0.3f, 1.0f); }
+    void hit808Hat(bool open, int vel) {
+        roll(5); const DrumLane L = eff(5); const float vs = 0.8f, vr = std::clamp(vel, 1, 127) / 127.0f, v01 = v808Tone(vel);
+        const float g = (1.0f - vs + vs * std::pow(vr, 1.6f)) * k808Norm * L.level * kitTrim(kit, open ? 6 : 5) * (open ? 1.0f : 0.81f);   // cerrado: −1,8 dB, al nivel de antes
         // un solo Decay: el abierto es el mismo knob un 30 % más arriba. Curva de 4 ms a 3 s (a la mitad, unos 35 ms; abierto, unos 0,4 s)
         const float d = std::min(1.0f, L.decay + (open ? 0.3f : 0.0f)), tau = 0.004f * std::exp(6.62f * std::pow(d, 1.6f));
         lastVel_[5] = v01;

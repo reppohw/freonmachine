@@ -18,7 +18,8 @@
 - [ ] Clonar el Phatty de Jorge mando a mando: plan en `ESTUDIO-PHATTY.md` (pendiente de que Jorge lo conecte).
 
 ## Batería 808 y velocidad (7-12-2026)
-- [ ] La 808 no responde a la velocidad por decisión del 15-11 (notas de Jorge: «cada golpe suena igual»). Jorge ahora manda velocidades de 0 a 127: decidir si la 808 vuelve a responder (y cómo).
+- [x] La 808 vuelve a responder a la velocidad (Jorge, 7-12-2026). Un golpe de 75 suena exactamente como antes (comprobado: niveles idénticos); 127 suena +5,3 dB, 40 suena −4,5 dB, 1 suena −8,7 dB, y además con más o menos golpe (el acento de Plaits). Los hi-hats también.
+- [x] Icono de la web en el móvil (al añadirla a la pantalla de inicio): el logo de Fuga de Freón en rojo sobre negro (`ui/icon-*.png`, `ui/manifest.json`).
 
 ## Ensayo en red (3-12-2026): Jorge (mezcla y secuencia) y Kaks (sintes, pads, efectos del máster y breaks)
 - [x] Fase 1: enlace entre dos Freon (`src/sala.h`): estado al unirse, cambios, notas y reloj de la anfitriona. Probado en el Mac con dos Freon.

@@ -230,7 +230,7 @@ private:
         if (!f) { rawSend(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); c.closeAfter = true; return; }
         std::stringstream ss; ss << f.rdbuf(); const std::string body = ss.str();
         const std::string ext = path.substr(path.rfind('.') + 1);
-        const std::string type = ext == "html" ? "text/html; charset=utf-8" : ext == "js" ? "text/javascript" : ext == "css" ? "text/css" : ext == "svg" ? "image/svg+xml" : ext == "png" ? "image/png" : "application/octet-stream";
+        const std::string type = ext == "html" ? "text/html; charset=utf-8" : ext == "js" ? "text/javascript" : ext == "css" ? "text/css" : ext == "svg" ? "image/svg+xml" : ext == "png" ? "image/png" : ext == "json" ? "application/json" : "application/octet-stream";
         const std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\nCache-Control: no-store\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
         c.out += resp; flush(c); c.closeAfter = true;   // la página puede ser mayor que el límite de cola: se encola sin él
     }
