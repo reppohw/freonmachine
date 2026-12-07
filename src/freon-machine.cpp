@@ -2207,7 +2207,10 @@ struct Control {
         Cmd c; if (toCmd(k, v, c)) { au.cmds.push(c); kOut_[k] = v; }
     }
     void kBack(const std::string k) { const auto o = kOut_.find(k);   // copia: k puede ser la clave del propio mapa, que se borra aquí
-        if (o == kOut_.end()) return; kOut_.erase(o); Cmd c; if (toCmd(k, st[k], c)) au.cmds.push(c); }
+        if (o == kOut_.end()) return;
+        kOut_.erase(o);
+        Cmd c; if (toCmd(k, st[k], c)) au.cmds.push(c);
+    }
     void kBackAll() { while (!kOut_.empty()) kBack(kOut_.begin()->first); }
     void kaksTick() {
         if (st["kaks.on"] < 0.5f || !au.runPub.load()) { if (!kOut_.empty()) kBackAll(); kPhrase_ = kStep_ = kOctBar_ = -1; return; }
