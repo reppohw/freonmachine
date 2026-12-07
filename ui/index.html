@@ -277,6 +277,22 @@ h2 span { font-size: 11px; letter-spacing: 0.08em; color: var(--dim); text-trans
 @media (pointer: coarse) { .key, select { min-height: 40px; } .kbinfo { display: none; } }
 @media (max-width: 480px) { .wrap { padding-left: 10px; padding-right: 10px; } .perf .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #topAlerts .alert { color: var(--led); font-weight: 700; font-size: 11px; letter-spacing: .04em; }
+/* móvil (auditoría 7-12-2026): la cabecera fija ocupaba casi un tercio de la pantalla y los avisos (Oxi sin conectar…) quedaban
+   fuera, cortados. Ahora: pestañas en una sola fila que se desliza de lado, avisos justo después de la conexión, sin la línea MIDI */
+@media (max-width: 600px) {
+  .top { padding: 6px 8px; gap: 6px; }
+  #tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  #tabs::-webkit-scrollbar { display: none; }
+  #tabs { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }   /* se ve que sigue a la derecha (Kaks, Rec…) */
+  #tabs > * { flex: none; }
+  #tabs .key { padding-left: 10px; padding-right: 10px; }
+  #topScreen .st1 { gap: 10px; }
+  #topAlerts { order: 1; } #topTempo { order: 2; } #topCpu { order: 3; } #topMidi { display: none; }
+  .slices { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .slice { height: 34px; font-size: 11px; }
+}
+/* dedos: las barritas (rango) más fáciles de coger */
+@media (pointer: coarse) { input[type=range] { min-height: 32px; } }
 </style>
 </head>
 <body>
@@ -1484,7 +1500,11 @@ window.addEventListener("blur", kbRelease);
 document.addEventListener("visibilitychange", () => { if (document.hidden) kbRelease(); });
 function kbInfo() { $("#kbInfo").textContent = `Computer keyboard → ${KBT[ui.kbTrack] || "T1"}${[1, 2, 3, 12, 13, 20].includes(ui.kbTrack) ? " · octave " + ui.kbOct : ""}   (1-4 tracks · 5 sampler · 6 granular · 7 voice · 8 sub · A W S E D… notes · Z / X octave)`; saveUi(); }
 
-$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && b.dataset.t) setTab(b.dataset.t); });
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !b.dataset.t) return;
+  setTab(b.dataset.t);
+  // al cambiar de pestaña, empieza por arriba (antes se abría a media página, donde estaba la anterior)
+  const sec = $("#sec_" + ui.tab), top = $(".top"); if (sec && top) { const y = sec.getBoundingClientRect().top + window.scrollY - top.offsetHeight - 8; if (window.scrollY > y) window.scrollTo({ top: Math.max(0, y) }); }
+  b.scrollIntoView({ block: "nearest", inline: "nearest" }); });
 // Home: vuelve a tu punto de partida (la memoria «Home»). Dos toques, para no hacerlo sin querer
 $("#learnKey").replaceWith(Object.assign(keyBtn("MIDI Learn", "", () => { if (LEARN.on) { sendRaw("learn off"); topMsg("MIDI Learn", "off"); } else { sendRaw("learn on"); topMsg("MIDI Learn", "click a knob or button, then move a control"); } }), { id: "learnKey", title: "Assign your controller’s knobs: click a knob or button on screen, then move a control. Esc to leave" }));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && LEARN.on) sendRaw("learn off"); });

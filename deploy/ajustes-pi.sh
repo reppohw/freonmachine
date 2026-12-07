@@ -25,6 +25,10 @@ echo "== Fuera cloud-init y la espera de red"
 sudo touch /etc/cloud/cloud-init.disabled
 sudo systemctl disable NetworkManager-wait-online.service >/dev/null 2>&1 || true
 
+echo "== Wifi sin ahorro de energía (con él, la Pi se «duerme» y deja de contestar a la web y al ssh aunque siga sonando)"
+printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/freon-wifi-sin-ahorro.conf >/dev/null
+sudo /sbin/iw dev wlan0 set power_save off 2>/dev/null || true
+
 echo "== Wifi propia «Freon-Machine» (solo si no hay una wifi conocida)"
 ./deploy/wifi-propia.sh "$CLAVE"
 
