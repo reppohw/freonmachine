@@ -656,6 +656,11 @@ struct MasterFx {
         spaceSend_ += (std::max(space, 0.6f * rk) - spaceSend_) * sm;
         spDry_ += (space - spDry_) * sm;   // al subir el space se va el seco: al 100 % solo queda la reverb (el riser no lo quita)
         throwSend_ += (thr - throwSend_) * std::min(1.0f, n / (0.01f * sr));
+        // cola al soltar (Jorge, 7-12-2026): al bajar el space o el delay el seco vuelve enseguida, pero el refuerzo de la cola baja
+        // despacio (~3 s), para que lo que ya suena se quede sonando en vez de hundirse de golpe
+        const float relK = std::min(1.0f, n / (3.0f * sr));
+        { const float t = spDry_ * spDry_; spWb_ = t > spWb_ ? t : spWb_ + (t - spWb_) * relK; }
+        { const float t = throwSend_ * throwSend_; thWb_ = t > thWb_ ? t : thWb_ + (t - thWb_) * relK; }
         if (spaceSend_ > 0.001f || spaceTail_ > 0 || spFreeze) {
             spaceTail_ = spaceSend_ > 0.001f || spFreeze ? 14.0f : spaceTail_ - n / sr;
             const int ty = std::clamp(static_cast<int>(spType + 0.5f), 0, 3);
@@ -677,7 +682,7 @@ struct MasterFx {
                 const float sg = (ty == 1 && spFreeze) ? 0.0f : spaceSend_;
                 for (int i = 0; i < k; ++i) { sl[i] = L[o + i] * sg; sr2[i] = R[o + i] * sg; }
                 if (ty == 1) plate_.process(sl, sr2, ol, orr, k); else if (ty == 2) spring_.process(sl, sr2, ol, orr, k); else spaceRv_.process(sl, sr2, ol, orr, k);
-                const float dg = 1.0f - spDry_ * spDry_, wg = kSpGain[ty] * (1.0f + kWetBoost * spDry_ * spDry_);
+                const float dg = 1.0f - spDry_ * spDry_, wg = kSpGain[ty] * (1.0f + kWetBoost * spWb_);
                 for (int i = 0; i < k; ++i) { L[o + i] = L[o + i] * dg + ol[i] * wg; R[o + i] = R[o + i] * dg + orr[i] * wg; }
             }
         }
@@ -691,7 +696,7 @@ struct MasterFx {
             const float thStep = 1.0f / (0.04f * sr);
             if (thToneK_ != thTone) { thToneK_ = thTone; thLp_.set(300.0f * std::pow(40.0f, thTone), sr); thHp_.set(250, sr); }
             const float fb = std::min(throwFb, 1.0f);
-            const float tdg = 1.0f - throwSend_ * throwSend_, twb = 1.0f + kWetBoost * throwSend_ * throwSend_;   // al subir el delay se va el seco: al 100 % solo quedan las repeticiones
+            const float tdg = 1.0f - throwSend_ * throwSend_, twb = 1.0f + kWetBoost * thWb_;   // al subir el delay se va el seco: al 100 % solo quedan las repeticiones
             if (thFreeze) {   // echo freeze: el bucle se cierra (sin entrada, sin filtros, realimentación 1) y repite tal cual
                 for (int i = 0; i < n; ++i) { const float y = thRead(thL_, 1.0f), yr = thRead(thR_, 1.5f); thX_ = std::min(1.0f, thX_ + thStep); thL_.push(y); thR_.push(yr);
                     L[i] = L[i] * tdg + y * 0.9f * twb; R[i] = R[i] * tdg + (0.5f * y + 0.5f * yr) * 0.9f * twb; }
@@ -810,7 +815,7 @@ private:
     double xfPos_ = 0; int xfN_ = 0, xfI_ = 0, repCap_ = 0, repLen_ = 64; double xfLen_ = 64; float repW_ = 0, gS_ = 0, repTriK_ = 1;
     std::vector<float> rep_[2], tape_[2]; int repState_ = 0, repI_ = 0, repBand_ = -1; long tw_ = 0; double tr_ = 0, repPos_ = 0; float tapeRate_ = 1, repGain_ = 1, repMix_ = 0, repRate_ = 1;
     float gateLvl_ = 1, gateLvlR_ = 1, riserS_ = 0, spaceSend_ = 0, spaceTail_ = 0, throwSend_ = 0, throwTail_ = 0, thDsm_ = 0, thOld_ = 0, thX_ = 1, thToneK_ = -1;
-    float spDry_ = 0; static constexpr float kWetBoost = 1.6f;   // al 100 % el efecto sube ~8 dB: sin seco, suena tan fuerte como la mezcla (medido)
+    float spDry_ = 0, spWb_ = 0, thWb_ = 0; static constexpr float kWetBoost = 1.6f;   // al 100 % el efecto sube ~8 dB: sin seco, suena tan fuerte como la mezcla (medido)
     float lofiS_ = 0, lfCnt_ = 0, lfHL_ = 0, lfHR_ = 0, lfPh_ = 0;
     float chorusS_ = 0, chPh_ = 0, widthS_ = 0, wLp_ = 0; DelayLine chL_, chR_;
     float combS_ = 0, combTail_ = 0, cbD_ = 0, cbDampK_ = -1, sweepS_ = 0, apA_[2] = {}, apS_[2][6] = {}, swFbL_ = 0, swFbR_ = 0;
