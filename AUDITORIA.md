@@ -51,7 +51,7 @@ Lo que ya tiene la Freon: filtro DJ, repeat (con pitch y ternarios), comb, space
 
 Lo que falta y encaja con la filosofía «un mando, a tempo, se suelta limpio en el 1»:
 
-1. **Aislador / kill EQ de DJ** (Octatrack «DJ-style Kill EQ», mezcladores Pioneer, Mixxx). Es el gesto de DJ más típico: quitar el bajo durante 8 compases y devolverlo de golpe en el 1. Un solo mando: hacia la izquierda se van los graves, hacia la derecha los agudos. Gasta poquísimo (filtros Linkwitz-Riley, como el «isolator» de Mixxx). Al Kaks le vendría perfecto para los drops. **Mi primera recomendación.**
+1. **[hecho, 7-12]** **Aislador / kill EQ de DJ** (Octatrack «DJ-style Kill EQ», mezcladores Pioneer, Mixxx). Es el gesto de DJ más típico: quitar el bajo durante 8 compases y devolverlo de golpe en el 1. Un solo mando: hacia la izquierda se van los graves, hacia la derecha los agudos. Gasta poquísimo (filtros Linkwitz-Riley, como el «isolator» de Mixxx). Al Kaks le vendría perfecto para los drops. **Mi primera recomendación.**
 2. **Reverse en el repeat** (el «Backspin» o «Reverse» de Pioneer y Serato). El trozo capturado suena al revés. Es un interruptor más en el repeat que ya existe: casi no gasta.
 3. **Pump** (el bombeo sidechain del house y el techno, a negras). Ahora el gater suave se le acerca; un «pump» de verdad baja de golpe y sube con curva, al ritmo del bombo. Barato.
 4. Descartados por ahora: pitch shifter (gasta mucho y suena raro), compresor de máster (ya está la suma y el limitador).
@@ -72,4 +72,10 @@ El Grind My Bass vive del **Overload**, y nuestro Overload está simplificado. H
 
 Lo más revelador: con la realimentación puesta, la etapa **se dispara con señales pequeñas** (por debajo de ~0,6 V se va a los topes), mientras que las grandes pasan bien. Eso explica lo que oíste: «el Phatty es más rugoso, sobre todo al principio de la nota». Es un comportamiento del bucle que nuestra saturación simple no puede dar, por mucho que movamos sus parámetros. Al Deep Dive no le afecta porque apenas usa Overload.
 
-[propuesta] Modelar el bucle: realimentación de la distorsión al mezclador, con la cantidad ligada al Overload, y el recorte asimétrico. Probarlo contra tu grabación del Grind My Bass con el mismo método de comparación de armónicos, solo en el Phatty y con el Deep Dive como control, para no estropear lo que ya está bien. Es un experimento de varias pruebas de escucha contigo.
+[en prueba, 7-12] Modelar el bucle. Hecho en una copia de prueba y medido contra tu grabación (energía entre armónicos al principio de la nota y en el sostenido, y agudos):
+- El bucle con «memoria» fuerte (histéresis, como el circuito real) es el que más se acerca (error 3,3 frente a 4,4 de ahora), pero **se bloquea**: con el Overload alto, o con pulso estrecho y los dos osciladores, el bajo se queda casi mudo (−40 a −50 dB). No puede ir al directo así.
+- La versión segura (la memoria se ajusta a lo que oscila la onda por cada lado, y recorte distinto en cada mitad) no se bloquea en ninguno de 240 casos extremos (como mucho 3 dB por debajo de la actual), pero se acerca poco (4,2 frente a 4,4).
+- Escucha: `comparacion-phatty/GRINDMYBASS overload - 1 tuyo, 2 Freon ahora, 3 Freon con bucle.wav`. Con Overload a 0 (Deep Dive) no cambia nada: da exactamente lo mismo.
+- El Phatty de la Freon sigue igual hasta que Jorge decida de oído.
+
+Idea original: modelar el bucle: realimentación de la distorsión al mezclador, con la cantidad ligada al Overload, y el recorte asimétrico. Probarlo contra tu grabación del Grind My Bass con el mismo método de comparación de armónicos, solo en el Phatty y con el Deep Dive como control, para no estropear lo que ya está bien. Es un experimento de varias pruebas de escucha contigo.

@@ -133,9 +133,9 @@ const char* kSubKeys[8] = {"ch", "on", "oct", "tone", "glide", "vol", "mode", "s
 // Parámetros de canal y grupo (mismo orden en las claves y en el audio)
 enum SP { SP_LVL, SP_PAN, SP_MUTE, SP_SOLO, SP_CUE, SP_OUT, SP_DTYPE, SP_DRIVE, SP_DTONE, SP_DMIX, SP_LOW, SP_MID, SP_HIGH, SP_LIM, SP_SC, SP_SCAMT, SP_SCREL, SP_S0, SP_S1, SP_S2, SP_S3, SP_FILT, SP_RES, SP_TRIM, SP_PUNCH, SP_CRUSH, SP_COUNT };
 const char* kSP[SP_COUNT] = {"lvl", "pan", "mute", "solo", "cue", "out", "dtype", "drive", "dtone", "dmix", "low", "mid", "high", "lim", "sc", "scAmt", "scRel", "s0", "s1", "s2", "s3", "filt", "res", "trim", "punch", "crush"};
-enum MP { MP_VOL, MP_LIM, MP_CUELVL, MP_CUEMODE, MP_DTYPE, MP_DRIVE, MP_DTONE, MP_DMIX, MP_FILT, MP_RES, MP_REP, MP_GDIV, MP_GATE, MP_RISER, MP_SPACE, MP_SPSIZE, MP_THROW, MP_TDIV, MP_TFB, MP_TAPE, MP_BPM, MP_CLOCK, MP_RDECAY, MP_RNOISE, MP_TAPESM, MP_RSIZE, MP_FENV, MP_RPITCH, MP_GSHAPE, MP_GPAN, MP_SPDAMP, MP_SPFRZ, MP_TTONE, MP_COMB, MP_CBPITCH, MP_CBFB, MP_CBDAMP, MP_SWEEP, MP_SWRATE, MP_SWDEPTH, MP_SWFB, MP_SWMODE, MP_SUM, MP_BCOMP, MP_BCRAT, MP_BCATK, MP_BCREL, MP_BCMIX, MP_BCAIR, MP_BCMKP, MP_CLIP, MP_CHORUS, MP_CHRATE, MP_CHDEPTH, MP_WIDTH, MP_WBASS, MP_THFRZ, MP_LOFI, MP_LFSRR, MP_LFBITS, MP_LFAM, MP_SPTYPE, MP_RTRI, MP_BCON, MP_BCBASS, MP_LPF, MP_HPF, MP_COUNT };   // MP_SUM ya no se usa
-const char* kMP[MP_COUNT] = {"vol", "lim", "cueLvl", "cueMode", "dtype", "drive", "dtone", "dmix", "filt", "res", "rep", "gdiv", "gate", "riser", "space", "spSize", "throw", "throwDiv", "throwFb", "tape", "bpm", "clock", "rDecay", "rNoise", "tapeSm", "rSize", "fEnv", "rPitch", "gShape", "gPan", "spDamp", "spFrz", "tTone", "comb", "cbPitch", "cbFb", "cbDamp", "sweep", "swRate", "swDepth", "swFb", "swMode", "sum", "bcomp", "bcRatio", "bcAtk", "bcRel", "bcMix", "bcAir", "bcMkp", "clip", "chorus", "chRate", "chDepth", "width", "wBass", "thFrz", "lofi", "lfSrr", "lfBits", "lfAm", "spType", "rTri", "bcOn", "bcBass", "lpf", "hpf"};
-const float kMpDef[MP_COUNT] = {0.85f, -1.5f, 0.8f, 0, 0, 0, 1, 1, 0, 1.4f, 0, 2, 0, 0, 0, 0.7f, 0, 6, 0.55f, 0, 120, 1, 0, 0.5f, 0.5f, 2, 0, 0, 0, 0, 0.53f, 0, 0.7f, 0, 48, 0.8f, 0.3f, 0, 2, 0.7f, 0.4f, 0, 0, 0, 1, 10, 0.3f, 1, 0, 0, 1, 0, 0.4f, 0.5f, 0, 0.5f, 0, 0, 0.4f, 0.4f, 0, 0, 0, 1, 0, 0, 0};
+enum MP { MP_VOL, MP_LIM, MP_CUELVL, MP_CUEMODE, MP_DTYPE, MP_DRIVE, MP_DTONE, MP_DMIX, MP_FILT, MP_RES, MP_REP, MP_GDIV, MP_GATE, MP_RISER, MP_SPACE, MP_SPSIZE, MP_THROW, MP_TDIV, MP_TFB, MP_TAPE, MP_BPM, MP_CLOCK, MP_RDECAY, MP_RNOISE, MP_TAPESM, MP_RSIZE, MP_FENV, MP_RPITCH, MP_GSHAPE, MP_GPAN, MP_SPDAMP, MP_SPFRZ, MP_TTONE, MP_COMB, MP_CBPITCH, MP_CBFB, MP_CBDAMP, MP_SWEEP, MP_SWRATE, MP_SWDEPTH, MP_SWFB, MP_SWMODE, MP_SUM, MP_BCOMP, MP_BCRAT, MP_BCATK, MP_BCREL, MP_BCMIX, MP_BCAIR, MP_BCMKP, MP_CLIP, MP_CHORUS, MP_CHRATE, MP_CHDEPTH, MP_WIDTH, MP_WBASS, MP_THFRZ, MP_LOFI, MP_LFSRR, MP_LFBITS, MP_LFAM, MP_SPTYPE, MP_RTRI, MP_BCON, MP_BCBASS, MP_LPF, MP_HPF, MP_ISO, MP_COUNT };   // MP_SUM ya no se usa
+const char* kMP[MP_COUNT] = {"vol", "lim", "cueLvl", "cueMode", "dtype", "drive", "dtone", "dmix", "filt", "res", "rep", "gdiv", "gate", "riser", "space", "spSize", "throw", "throwDiv", "throwFb", "tape", "bpm", "clock", "rDecay", "rNoise", "tapeSm", "rSize", "fEnv", "rPitch", "gShape", "gPan", "spDamp", "spFrz", "tTone", "comb", "cbPitch", "cbFb", "cbDamp", "sweep", "swRate", "swDepth", "swFb", "swMode", "sum", "bcomp", "bcRatio", "bcAtk", "bcRel", "bcMix", "bcAir", "bcMkp", "clip", "chorus", "chRate", "chDepth", "width", "wBass", "thFrz", "lofi", "lfSrr", "lfBits", "lfAm", "spType", "rTri", "bcOn", "bcBass", "lpf", "hpf", "iso"};
+const float kMpDef[MP_COUNT] = {0.85f, -1.5f, 0.8f, 0, 0, 0, 1, 1, 0, 1.4f, 0, 2, 0, 0, 0, 0.7f, 0, 6, 0.55f, 0, 120, 1, 0, 0.5f, 0.5f, 2, 0, 0, 0, 0, 0.53f, 0, 0.7f, 0, 48, 0.8f, 0.3f, 0, 2, 0.7f, 0.4f, 0, 0, 0, 1, 10, 0.3f, 1, 0, 0, 1, 0, 0.4f, 0.5f, 0, 0.5f, 0, 0, 0.4f, 0.4f, 0, 0, 0, 1, 0, 0, 0, 0};
 // Distorsión: Hard, Fuzz y Bitcrusher
 const int kDistMap[2] = {D_FUZZ, D_BITS};
 inline int distType(float v) { return kDistMap[std::clamp(static_cast<int>(v), 0, 1)]; }
@@ -228,7 +228,7 @@ struct Audio {
     NoteSet held[NT];
     Strip st[NCH], grp[NGRP];
     SendFx fx[NSEND]; float fxTail[NSEND] = {};
-    MasterFx mfx; Dist mdist; DJFilter mdj, mlpf, mhpf;LookLimiter mlim; BusComp bcomp; std::atomic<float> bcGrDb{0};   // mlpf, mhpf: LPF y HPF propios (knobs 1 y 2 del LPD8), además del filtro DJ
+    MasterFx mfx; Dist mdist; DJFilter mdj, mlpf, mhpf; Isolator miso; LookLimiter mlim; BusComp bcomp; std::atomic<float> bcGrDb{0};   // mlpf, mhpf: LPF y HPF propios (knobs 1 y 2 del LPD8), además del filtro DJ
     float mp[MP_COUNT]; float sumG = 0, fEnvS = 0;
     // reparto entre núcleos: cada tarea escribe solo en lo suyo
     Parallel par; float monoT[NT][BLK]; float fxOutL[NSEND][BLK], fxOutR[NSEND][BLK]; bool fxRun[NSEND] = {}; std::atomic<bool> fxBad[NSEND];
@@ -296,7 +296,7 @@ struct Audio {
         for (auto& s : st) s.prepare(sr);
         for (auto& g : grp) g.prepare(sr);
         for (auto& f : fx) f.prepare(sr);
-        mfx.prepare(sr); mdist.prepare(sr); mdj.sr = sr; mlpf.sr = sr; mhpf.sr = sr; mlim.prepare(sr); bcomp.prepare(sr);
+        mfx.prepare(sr); mdist.prepare(sr); mdj.sr = sr; mlpf.sr = sr; mhpf.sr = sr; miso.sr = sr; mlim.prepare(sr); bcomp.prepare(sr);
         // Crush de los grupos: copia muy comprimida para mezclar en paralelo (al estilo «New York»): umbral −24 dB, 10:1, ataque 2 ms, release 150 ms
         for (auto& c : gcomp) { c.prepare(sr); c.amount = 1; c.ratio = 2; c.attack = 2; c.release = 0.15f; }
         for (auto& p : peak) p = 0;
@@ -387,7 +387,7 @@ struct Audio {
             case MP_BCOMP: bcomp.amount = v; break; case MP_BCRAT: bcomp.ratio = v; break; case MP_BCATK: bcomp.attack = v; break; case MP_BCREL: bcomp.release = v; break; case MP_BCMIX: bcomp.mix = v; break; case MP_BCAIR: bcomp.air = v; break; case MP_BCMKP: bcomp.makeup = v; break; case MP_BCON: bcomp.on = v >= 0.5f; break; case MP_BCBASS: bcomp.bassThru = v >= 0.5f; break;
             case MP_SWEEP: mfx.sweep = v; break; case MP_SWRATE: mfx.swRate = v; break; case MP_SWDEPTH: mfx.swDepth = v; break; case MP_SWFB: mfx.swFb = v; break; case MP_SWMODE: mfx.swMode = v; break;
             case MP_CHORUS: mfx.chorus = v; break; case MP_CHRATE: mfx.chRate = v; break; case MP_CHDEPTH: mfx.chDepth = v; break; case MP_WIDTH: mfx.width = v; break; case MP_WBASS: mfx.wBass = v; break; case MP_THFRZ: mfx.thFreeze = v >= 0.5f; break;
-            case MP_LOFI: mfx.lofi = v; break; case MP_LFSRR: mfx.lfSrr = v; break; case MP_LFBITS: mfx.lfBits = v; break; case MP_LFAM: mfx.lfAm = v; break; case MP_SPTYPE: mfx.spType = v; break; case MP_RTRI: mfx.repTri = v >= 0.5f; break;
+            case MP_LOFI: mfx.lofi = v; break; case MP_LFSRR: mfx.lfSrr = v; break; case MP_LFBITS: mfx.lfBits = v; break; case MP_LFAM: mfx.lfAm = v; break; case MP_SPTYPE: mfx.spType = v; break; case MP_RTRI: mfx.repTri = v >= 0.5f; break; case MP_ISO: miso.k = v; break;
             default: break;
         }
     }
@@ -658,10 +658,11 @@ struct Audio {
         // Resonancia suave fija (la del filtro DJ puede estar muy alta y aquí chillaría)
         mlpf.f = -std::clamp(mp[MP_LPF], 0.0f, 1.0f); mlpf.res = mp[MP_RES]; mlpf.process(L, R, k);   // LPF y HPF: con la reso del filtro del máster (antes, fija y baja)
         mhpf.f = std::clamp(mp[MP_HPF], 0.0f, 1.0f); mhpf.res = mp[MP_RES]; mhpf.process(L, R, k);
+        miso.process(L, R, k);   // aislador de DJ: quita graves (izquierda) o agudos (derecha)
         mfx.process(L, R, k, bpm, pos);
         // avería: un valor imposible o desmesurado (más de +36 dB) deja el bloque en silencio y reinicia los efectos, nunca ruido
         { float acc = 0, top = 0; for (int i = 0; i < k; ++i) { acc += L[i] + R[i]; top = std::max(top, std::max(std::fabs(L[i]), std::fabs(R[i]))); }
-          if (!std::isfinite(acc) || !(top < 64.0f)) { std::fill(L, L + k, 0.0f); std::fill(R, R + k, 0.0f); mfx.reset(); mdist.reset(); mdj.reset(); mlpf.reset(); mhpf.reset(); bcomp.reset(); } }
+          if (!std::isfinite(acc) || !(top < 64.0f)) { std::fill(L, L + k, 0.0f); std::fill(R, R + k, 0.0f); mfx.reset(); mdist.reset(); mdj.reset(); mlpf.reset(); mhpf.reset(); miso.reset(); bcomp.reset(); } }
         bcomp.process(L, R, k); bcGrDb.store(bcomp.lastGrDb, std::memory_order_relaxed);   // compresor de bus: une la mezcla antes del volumen y el limitador
         { const float vol = mp[MP_VOL], d = (vol - volP) * rk; float a = volP;
           for (int i = 0; i < k; ++i) { a += d; L[i] *= a; R[i] *= a; } volP = vol; }
@@ -1179,7 +1180,7 @@ struct Control {
             return true;
         }
         if (k.rfind("m.", 0) == 0) {
-            static const std::map<std::string, std::pair<float, float>> R = {{"vol", {0, 1.5f}}, {"lim", {-12, 0}}, {"cueLvl", {0, 1.2f}}, {"cueMode", {0, 2}}, {"dtype", {0, 1}}, {"filt", {-1, 1}}, {"res", {0.7f, 15}},
+            static const std::map<std::string, std::pair<float, float>> R = {{"vol", {0, 1.5f}}, {"lim", {-12, 0}}, {"cueLvl", {0, 1.2f}}, {"cueMode", {0, 2}}, {"dtype", {0, 1}}, {"filt", {-1, 1}}, {"iso", {-1, 1}}, {"res", {0.7f, 15}},
                 {"gdiv", {0, 3}}, {"throwDiv", {0, 9}}, {"bpm", {40, 220}}, {"rSize", {0, 5}}, {"spType", {0, 3}}, {"rPitch", {-1, 1}}, {"bcRatio", {0, 2}}, {"bcAtk", {0.1f, 30}}, {"bcRel", {0.05f, 1.2f}}, {"bcMkp", {-6, 12}}, {"cbPitch", {24, 96}}, {"swRate", {0, 5}}};
             const auto it = R.find(k.substr(2)); if (it != R.end()) { lo = it->second.first; hi = it->second.second; } else { lo = 0; hi = 1; }
             return true;
@@ -1348,7 +1349,7 @@ struct Control {
     static const std::vector<CbFx>& cbFx() {
         static const std::vector<CbFx> F = {{"m.filt", {"m.res", "m.fEnv"}}, {"m.rep", {"m.rSize", "m.rDecay", "m.rPitch", "m.rTri"}}, {"m.gate", {"m.gdiv", "m.gShape", "m.gPan"}}, {"m.riser", {"m.rNoise"}},
             {"m.space", {"m.spSize", "m.spDamp", "m.spFrz", "m.spType"}}, {"m.throw", {"m.throwDiv", "m.throwFb", "m.tTone", "m.thFrz"}}, {"m.tape", {"m.tapeSm"}}, {"m.comb", {"m.cbPitch", "m.cbFb", "m.cbDamp"}},
-            {"m.sweep", {"m.swRate", "m.swDepth", "m.swFb", "m.swMode"}}, {"m.drive", {"m.dtype", "m.dtone", "m.dmix"}}, {"m.chorus", {"m.chRate", "m.chDepth"}}, {"m.width", {"m.wBass"}}, {"m.lofi", {"m.lfSrr", "m.lfBits", "m.lfAm"}}};
+            {"m.sweep", {"m.swRate", "m.swDepth", "m.swFb", "m.swMode"}}, {"m.drive", {"m.dtype", "m.dtone", "m.dmix"}}, {"m.chorus", {"m.chRate", "m.chDepth"}}, {"m.width", {"m.wBass"}}, {"m.lofi", {"m.lfSrr", "m.lfBits", "m.lfAm"}}, {"m.iso", {}}};
         return F;
     }
     struct CbItem { std::string k; float base, to; bool amt; float from = 0; bool fixed = false; };   // fixed: macro aprendida (va de «from» a «to»)
@@ -2223,7 +2224,7 @@ struct Control {
     void kaksTouch(const std::string& k) {
         if (k == "kaks.on" || k == "kaks.amt") return;
         const auto now = std::chrono::steady_clock::now();
-        static const std::set<std::string> M = {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt"};   // los efectos del máster
+        static const std::set<std::string> M = {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt", "m.iso"};   // los efectos del máster
         if (M.count(k)) kJorgeM_ = now;
         kOut_.erase(k); kHand_[k] = now + std::chrono::seconds(10);
     }
@@ -2261,7 +2262,7 @@ struct Control {
         else if (kRand() < std::min(0.95f, 0.25f + 0.45f * I + 0.35f * amt)) {
             const double L = kRand() < 0.4f + 0.3f * I ? 64 : 32;   // subidones de 4 o 2 compases
             const std::string bars = L > 40 ? " 4 bars" : " 2 bars";
-            const int g = kPick({1.0f, 0.8f, 0.8f, 0.9f, 0.6f, 0.4f + 0.6f * I, 0.4f});
+            const int g = kPick({1.0f, 0.8f, 0.8f, 0.9f, 0.6f, 0.4f + 0.6f * I, 0.4f, 0.5f + 0.5f * I});
             bool build = false;
             switch (g) {
             case 0: {   // repeat: el último tiempo a 1/16, o un redoble que se acelera
@@ -2294,6 +2295,9 @@ struct Control {
             case 5: {   // riser (sin llegar arriba del todo: a tope casi lo quitaba todo)
                 const float to = 0.5f + 0.15f * kRand();
                 kMoves_.push_back({"m.riser", "m.riser", 0, to, 128 - L, 128, 1}); fx = "riser" + bars; build = true; break; }
+            case 7: {   // drop de DJ: el aislador quita los graves el último compás (o los dos últimos) y vuelven de golpe en el 1
+                const double a = I > 0.6f && kRand() < 0.4f ? 96 : 112;
+                kMoves_.push_back({"m.iso", "m.iso", -1, -1, a, 128, 1}); fx = a < 100 ? "bass out 2 bars" : "bass out"; break; }
             default: {   // space: la reverb larga crece en el último compás
                 const float to = 0.3f + 0.1f * kRand();
                 kMoves_.push_back({"m.space", "m.space", 0, to, 112, 128, 2}); fx = "space"; break; }
@@ -2354,7 +2358,7 @@ struct Control {
         if (!brkOn) { kBrkSince_ = -1; kBrkFree(); }
         // efectos del máster: el gesto de la frase, si no lo estás usando tú
         {
-            static const char* MK[] = {"m.rep", "m.rSize", "m.rPitch", "m.gate", "m.gdiv", "m.gShape", "m.throw", "m.filt", "m.riser", "m.space"};
+            static const char* MK[] = {"m.rep", "m.rSize", "m.rPitch", "m.gate", "m.gdiv", "m.gShape", "m.throw", "m.filt", "m.riser", "m.space", "m.iso"};
             for (const char* k : MK) {
                 const KMove* mv = nullptr;
                 for (const auto& m : kMoves_) if (std::strcmp(m.k, k) == 0 && inP >= m.from && inP < m.to - lead) mv = &m;
@@ -2799,7 +2803,7 @@ struct Control {
     void masterAllOff() {
         if (learn_ >= 0) learnStop();
         comboOff();
-        for (const char* k : {"m.filt", "m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.comb", "m.sweep", "m.chorus", "m.width", "m.lofi", "m.spFrz", "m.thFrz", "m.lpf", "m.hpf"}) if (st[k] != 0) set(k, 0, -1);
+        for (const char* k : {"m.filt", "m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.comb", "m.sweep", "m.chorus", "m.width", "m.lofi", "m.spFrz", "m.thFrz", "m.lpf", "m.hpf", "m.iso"}) if (st[k] != 0) set(k, 0, -1);
         topNote("Master effects", "all off");
     }
     void topNote(const std::string& a, const std::string& b) { srv.broadcast("note " + a + "|" + b); }
@@ -3273,7 +3277,7 @@ struct Control {
             }
             return;
         }
-        if (ch == mixCh() && cc == 109) { if (val >= 64) comboOff(); if (val >= 64) for (const char* k : {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt", "m.comb", "m.sweep", "m.spFrz", "m.chorus", "m.width", "m.thFrz", "m.lofi"}) if (st[k] != 0) set(k, 0, kMidiSrc); return; }   // todo el máster a cero
+        if (ch == mixCh() && cc == 109) { if (val >= 64) comboOff(); if (val >= 64) for (const char* k : {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt", "m.comb", "m.sweep", "m.spFrz", "m.chorus", "m.width", "m.thFrz", "m.lofi", "m.iso"}) if (st[k] != 0) set(k, 0, kMidiSrc); return; }   // todo el máster a cero
         if (ch == chOf("brk.ch") && cc >= 102 && cc < 110) { brkHold(cc - 102, val >= 64); return; }   // holds: mientras se pulsa
         if (ch == chOf("samp.ch") && cc == 111) { if (val >= 64) { const bool on = au.recState.load() == 0; if (on) { au.cmds.push({K_REC, 0, static_cast<int16_t>(st["rec.src"]), 0, 1}); srv.broadcast("rec 1"); } else au.cmds.push({K_REC, 0, 0, 0, 0}); } return; }
         knobIn(m, addrCC(ch, cc));
