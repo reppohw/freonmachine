@@ -535,6 +535,9 @@ Efectos: Filter, Repeat, Gater, Riser, Space (con 4 tipos: Hall, Plate, Spring y
 
 Macros: en el bloque de combinaciones, pulsa **Learn**, elige un slot y mueve los knobs del máster que quieras que se muevan juntos: cada uno recuerda dónde empezó y dónde lo dejaste. Pulsa **Learn** otra vez para terminar (los knobs vuelven al principio). Después, el pad del slot la enciende y el crossfader (knob 8 del programa amarillo del LPD8) los lleva a la vez de un punto a otro. **Clear** vacía un slot. Las combinaciones guardadas con **Save** siguen funcionando como antes.
 
+## Kaks automático
+El botón **Kaks** de arriba en la web hace lo que hace Kaks en directo mientras el reloj corre: efectos del máster al cerrar algunas frases, filtro y reso de T1-T3 moviéndose alrededor de tu ajuste, release y octavas rítmicas en el Moog. La barrita de al lado dice cuánto toca (poco ↔ desatado). Nunca cambia tus ajustes: al apagarlo o parar el reloj todo vuelve como estaba, y si tocas un mando que está moviendo, lo suelta 10 s.
+
 ## Memorias
 
 En Settings → Memories: escribe un nombre y pulsa Save. Guarda todo el sistema (instrumentos, batería, mezclador, efectos, combinaciones y macros, sampler y breaks) en `memorias/NOMBRE.json`. Para cargarla, toca su nombre y confirma: corta las notas que suenan y lo cambia todo menos los ajustes de MIDI (canales y controladoras). La × la borra.

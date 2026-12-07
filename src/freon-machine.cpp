@@ -25,6 +25,7 @@
 #include <functional>
 #include <ctime>
 #include <map>
+#include <random>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -1076,6 +1077,7 @@ struct Control {
         st["d.kit"] = 0; st["d.var"] = 0; st["d.varKick"] = 1;   // Variation: un mando para toda la batería (y si entra el bombo)
         st["cb.amt"] = 1; st["cb.sel"] = -1; for (int n = 0; n < kCombos; ++n) { st["cb." + std::to_string(n) + ".on"] = 0; st["cb." + std::to_string(n) + ".act"] = 0; ss["cb." + std::to_string(n) + ".keys"] = ""; }   // combinaciones de efectos (keys: macro aprendida)
         st["solo.mode"] = 0;   // solos: 0 = se suman (latch), 1 = exclusivo (X-OR)
+        st["kaks.on"] = 0; st["kaks.amt"] = 0.5f;   // Kaks automático: encendido y cuánto toca
         st["midi.mixch"] = 16; st["midi.knob"] = 1; st["midi.fb"] = 1; ss["midi.skip"] = "oxi,mc-24"; ss["midi.salaAddr"] = ""; ss["midi.salaCode"] = ""; ss["midi.salaName"] = ""; ss["ui.mixHide"] = "";   // ui.mixHide: canales ocultos en el mezclador de la web (números separados por comas). Canal del mezclador, modo de knobs, devolver valores, a quién no
         const int N[8] = {36, 38, 39, 37, 45, 42, 46, 56};
         for (int l = 0; l < 8; ++l) {
@@ -1159,7 +1161,7 @@ struct Control {
         if (k.rfind("gran.", 0) == 0) return spec(kGrSpec, GR_COUNT, std::isdigit(static_cast<unsigned char>(k[5])) ? tail(5) : -1);
         if (k.rfind("voz.", 0) == 0) return spec(kVzSpec, VZ_COUNT, std::isdigit(static_cast<unsigned char>(k[4])) ? tail(4) : -1);
         if (k.rfind("sub.", 0) == 0) { const std::string f = k.substr(4); if (f == "src") { lo = 1; hi = NT - 1; } else if (f == "oct") { lo = -3; hi = 0; } else { lo = 0; hi = 1; } return true; }
-        if (k == "solo.mode" || k == "cb.amt") { lo = 0; hi = 1; return true; }
+        if (k == "solo.mode" || k == "cb.amt" || k == "kaks.on" || k == "kaks.amt") { lo = 0; hi = 1; return true; }
         if (k.rfind("midi.", 0) == 0) { if (k == "midi.knob") { lo = 0; hi = 3; } else { lo = 0; hi = 1; } return true; }
         if (k.rfind("fx", 0) == 0 && k.size() > 4) {
             const std::string f = k.substr(4);
@@ -1964,6 +1966,7 @@ struct Control {
         if (k == "brk.0") brkCuts();   // otros compases: otros cortes
         dirty = true; dirtyAt = std::chrono::steady_clock::now();
         if (from != -1) countUse(k);
+        if (from != -1) kaksTouch(k);   // si Kaks lo estaba moviendo, lo suelta
         if (rpActive_ && from != -1) rpTouch(k, v);   // corrigiendo un live: lo que tocas pasa a ser tuyo
         // lo que llega por MIDI puede venir a cientos por segundo (un LFO del Oxi): a la web se le manda solo el último valor
         if (from == kMidiSrc) webPend_[k] = v; else srv.broadcast("set " + k + " " + jnum(v), from);
@@ -2181,6 +2184,87 @@ struct Control {
         std::printf("Sala: estado recibido de la otra Freon\n");
     }
     static bool ends_with(const std::string& s, const char* e) { const size_t n = std::strlen(e); return s.size() >= n && s.compare(s.size() - n, n, e) == 0; }
+    // --- Kaks automático: hace lo que Kaks toca en directo, a tempo y solo con el reloj en marcha: un efecto del máster al cerrar
+    // algunas frases (repeat, gater, throw, filtro, y cada 16 compases riser o, rara vez, tape stop), filtro y reso de T1-T3 en
+    // movimiento lento alrededor de tu ajuste, release por frases y octavas rítmicas en el Moog. No cambia el estado: manda los
+    // valores al audio y, al apagarse o pararse el reloj, devuelve lo tuyo. Si tocas un mando que mueve él, lo suelta 10 s.
+    // Un efecto del máster que ya estés usando no lo toca.
+    std::map<std::string, float> kOut_; std::map<std::string, std::chrono::steady_clock::time_point> kHand_;
+    std::mt19937 kRng_{20261207u}; long kPhrase_ = -1, kStep_ = -1, kOctBar_ = -1; int kFx_ = -1; bool kOct_ = false; unsigned kOctPat_ = 0;
+    float kPh_[3][2] = {}, kLen_[3] = {4, 4, 4}, kRel_[3] = {}, kRelS_[3] = {}; std::chrono::steady_clock::time_point kLast_{};
+    float kRand() { return std::uniform_real_distribution<float>(0.0f, 1.0f)(kRng_); }
+    static float kNorm(const PSpec& p, float v) { return p.log ? std::log(std::max(v, p.min) / p.min) / std::log(p.max / p.min) : (v - p.min) / (p.max - p.min); }
+    static float kDen(const PSpec& p, float x) { x = std::clamp(x, 0.0f, 1.0f); return p.log ? p.min * std::pow(p.max / p.min, x) : p.min + (p.max - p.min) * x; }
+    void kaksTouch(const std::string& k) {
+        if (k == "kaks.on" || k == "kaks.amt") return;
+        kOut_.erase(k); kHand_[k] = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    }
+    void kSend(const std::string& k, float v) {
+        const auto h = kHand_.find(k); if (h != kHand_.end() && std::chrono::steady_clock::now() < h->second) return;
+        const auto s = st.find(k); if (s == st.end()) return;
+        float lo, hi; if (rangeOf(k, lo, hi)) v = std::clamp(v, lo, hi);
+        const auto o = kOut_.find(k); if (o != kOut_.end() && std::fabs(o->second - v) < 1e-4f) return;
+        Cmd c; if (toCmd(k, v, c)) { au.cmds.push(c); kOut_[k] = v; }
+    }
+    void kBack(const std::string k) { const auto o = kOut_.find(k);   // copia: k puede ser la clave del propio mapa, que se borra aquí
+        if (o == kOut_.end()) return; kOut_.erase(o); Cmd c; if (toCmd(k, st[k], c)) au.cmds.push(c); }
+    void kBackAll() { while (!kOut_.empty()) kBack(kOut_.begin()->first); }
+    void kaksTick() {
+        if (st["kaks.on"] < 0.5f || !au.runPub.load()) { if (!kOut_.empty()) kBackAll(); kPhrase_ = kStep_ = kOctBar_ = -1; return; }
+        const double pos = au.posPub.load(); if (pos < 0) return;
+        const float amt = std::clamp(st["kaks.amt"], 0.0f, 1.0f);
+        const long phrase = static_cast<long>(pos / 128.0), step = static_cast<long>(pos); const double inP = pos - static_cast<double>(phrase) * 128.0;   // frase = 8 compases
+        if (phrase != kPhrase_) {   // frase nueva: lo del final de la anterior vuelve a su sitio y se decide la siguiente
+            for (const char* m : {"m.rep", "m.rSize", "m.gate", "m.gdiv", "m.throw", "m.filt", "m.riser", "m.tape"}) kBack(m);
+            kPhrase_ = phrase; kFx_ = -1;
+            if (kRand() < 0.3f + 0.5f * amt) {
+                const float r = kRand();
+                if (phrase % 2 == 1 && r < 0.3f) kFx_ = 4;                         // cada 16 compases: riser
+                else if (phrase % 4 == 3 && r < 0.3f + 0.08f * amt) kFx_ = 5;     // cada 32, rara vez: tape stop
+                else kFx_ = std::min(3, static_cast<int>(kRand() * 4.0f));          // repeat, gater, throw o filtro
+            }
+            kOct_ = kRand() < 0.25f + 0.4f * amt;
+            static const float L[4] = {2, 4, 4, 8};
+            srv.broadcast("kaksst " + std::to_string(phrase) + " " + std::to_string(kFx_) + " " + (kOct_ ? "1" : "0"));   // qué va a hacer en esta frase (efecto al final: -1 ninguno, 0 repeat, 1 gater, 2 throw, 3 filtro, 4 riser, 5 tape stop)
+            for (int t = 0; t < 3; ++t) { kLen_[t] = L[std::min(3, static_cast<int>(kRand() * 4.0f))]; kPh_[t][0] = kRand() * 6.2832f; kPh_[t][1] = kRand() * 6.2832f; kRel_[t] = (kRand() * 2.0f - 1.0f) * 0.2f * amt; }
+        }
+        // efecto del máster al cerrar la frase (si no lo estás usando tú)
+        const auto libre = [this](const char* k) { return std::fabs(st[k]) < 0.01f; };
+        switch (kFx_) {
+            case 0: if (inP >= 124 && libre("m.rep")) { kSend("m.rSize", 4); kSend("m.rep", 1); } break;                 // último tiempo: repeat a semicorcheas
+            case 1: if (inP >= 120 && libre("m.gate")) { kSend("m.gdiv", 2); kSend("m.gate", 0.85f); } break;           // dos últimos tiempos: gater
+            case 2: if (inP >= 126 && libre("m.throw")) kSend("m.throw", 1); break;                                      // la última corchea, al delay
+            case 3: if (inP >= 96 && libre("m.filt")) kSend("m.filt", -0.75f * static_cast<float>((inP - 96.0) / 32.0)); break;   // dos compases cerrando el paso bajo
+            case 4: if (inP >= 96 && libre("m.riser")) kSend("m.riser", static_cast<float>((inP - 96.0) / 32.0)); break;          // dos compases de riser
+            case 5: if (inP >= 124 && libre("m.tape")) kSend("m.tape", 1); break;                                        // último tiempo: tape stop
+            default: break;
+        }
+        // octavas rítmicas en el Moog: un patrón de semicorcheas nuevo cada 2 compases, solo en algunas frases
+        if (step != kStep_) {
+            kStep_ = step; const int s16 = static_cast<int>(step % 16);
+            if (step / 32 != kOctBar_) { kOctBar_ = step / 32; kOctPat_ = 0; const float d = 0.15f + 0.2f * amt; for (int i = 0; i < 16; ++i) if (kRand() < (i % 4 ? d : d * 0.4f)) kOctPat_ |= 1u << i; }
+            for (int t = 2; t <= 4; ++t) {
+                const std::string T = "t" + std::to_string(t) + ".";
+                if (static_cast<int>(st[T + "eng"]) != E_MOOG) continue;
+                const std::string k = T + kEng[E_MOOG].key + ".0"; const float base = st[k];
+                if (!kOct_) { kBack(k); continue; }
+                kSend(k, (kOctPat_ >> s16) & 1u ? (base >= 2 ? base - 1 : base + 1) : base);
+            }
+        }
+        // filtro, reso y release de T1-T3, cada 30 ms
+        const auto now = std::chrono::steady_clock::now();
+        if (now - kLast_ < std::chrono::milliseconds(30)) return;
+        kLast_ = now;
+        for (int t = 0; t < 3; ++t) {
+            const std::string T = "t" + std::to_string(t + 2) + ".";
+            const int e = std::clamp(static_cast<int>(st[T + "eng"]), 0, E_COUNT - 1); const std::string P = T + kEng[e].key + ".";
+            const double w = 6.2832 * pos / (16.0 * kLen_[t]);
+            const int ic = kLayer[e][0], ir = kLayer[e][1], il = e == E_MOOG ? 24 : e == E_PHATTY ? 20 : e == E_JUNO ? 18 : -1;
+            if (ic >= 0) { const std::string k = P + std::to_string(ic); const PSpec& sp = kEng[e].p[ic]; kSend(k, kDen(sp, kNorm(sp, st[k]) + 0.16f * amt * static_cast<float>(std::sin(w + kPh_[t][0])))); }
+            if (ir >= 0) { const std::string k = P + std::to_string(ir); const PSpec& sp = kEng[e].p[ir]; kSend(k, kDen(sp, kNorm(sp, st[k]) + 0.1f * amt * static_cast<float>(std::sin(0.5 * w + kPh_[t][1])))); }
+            if (il >= 0) { kRelS_[t] += (kRel_[t] - kRelS_[t]) * 0.02f; const std::string k = P + std::to_string(il); const PSpec& sp = kEng[e].p[il]; kSend(k, kDen(sp, kNorm(sp, st[k]) + kRelS_[t])); }
+        }
+    }
     void salaTick() {
         for (auto& l : sala_.takeIn()) {
             salaApplying_ = true;
@@ -3077,6 +3161,7 @@ struct Control {
             // controladoras MIDI
             { CtlMidi m; int n = 0; while (n++ < 512 && au.ctlq.pop(m)) onCtl(m); }
             salaTick();
+            kaksTick();
             if (mapDirty) buildMap();
             if (dumpPending) dumpAll();
             const auto now = std::chrono::steady_clock::now();
