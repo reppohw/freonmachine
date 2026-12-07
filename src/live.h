@@ -146,7 +146,7 @@ inline const PSpec kBrkSpec[BK_COUNT] = {
 // efectos mientras se mantienen (pads 1-8 del LPD8, programa Breaks). Ideas de CHOPPAH (firmware de troceo de breaks):
 // todo entra en la siguiente semicorchea. Dub throw lo hace el control (manda el break al envío B, el delay, y los ecos siguen)
 inline const char* kBrkHolds[8] = {"Repeat", "Reverse", "Half speed", "Tape stop", "Gate", "Random", "Freeze", "Dub throw"};
-constexpr int kBrkHold0 = 20, kOnIdx = 30, kFrzIdx = 31;
+constexpr int kBrkHold0 = 20, kOnIdx = 30, kFrzIdx = 31, kBrkSub = 32;   // kBrkSub: cambia solo el próximo corte (Kaks automático)
 
 enum GrP { GR_SRC, GR_MODE, GR_POS, GR_SIZE, GR_DENS, GR_PITCH, GR_SPRAY, GR_SPREAD, GR_REV, GR_FB, GR_LVL, GR_TIME, GR_SPOS, GR_SSIZE, GR_SRATE, GR_COUNT };
 inline const char* kGrSrcNames = "Mix|In 1|In 2|In 3|In 4|Drums|Track 2|Track 3|Track 4|Sampler|Breaks|Voice";
@@ -330,6 +330,8 @@ public:
     void setHold(int k, bool v) { hold[k] = v; if (v && (k == 0 || k == 6)) repIdx_ = -1; if (v && k == 2) halfStart_ = -1; }
     // nota MIDI: salta a ese corte (y lo toca si el break no está en marcha)
     bool startPending_ = false;
+    // la próxima semicorchea suena otro corte (0-15) y luego sigue donde iba, sin moverse de sitio (Kaks automático)
+    void sub(int k16) { sub_ = std::clamp(k16, 0, 15); }
     void jump(int k16, float bpm, bool playing) {
         const Sample* s = smp.load(); if (!s) return;
         const int n = loopBars() * 16, target = (k16 * n / 16) % n;
@@ -394,6 +396,7 @@ private:
         if (jumpTo_ >= 0) { offset_ = static_cast<int>(((jumpTo_ - st) % n + n) % n); jumpTo_ = -1; }
         int idx = static_cast<int>(((st + offset_) % n + n) % n);
         double rate = 1, len = 1; int reps = 1; bool rev = false;
+        if (sub_ >= 0) { idx = (sub_ * n / 16) % n; sub_ = -1; }
         if (hold[5] || rnd() < p[BK_RAND]) idx = static_cast<int>(rnd() * n) % n;
         if (hold[2]) {
             if (halfStart_ < 0) { halfStart_ = st; halfIdx_ = idx; }
@@ -429,7 +432,7 @@ private:
         v->inc = rev ? -inc : inc; v->pos = rev ? b - 1 : a;
     }
     float rnd() { seed_ = seed_ * 1664525u + 1013904223u; return (seed_ >> 8) * (1.0f / 16777216.0f); }
-    V v_[6]; float sr_ = 48000, tape_ = 1; long lastStep_ = -1000000, halfStart_ = -1, repStart_ = 0; int offset_ = 0, jumpTo_ = -1, repIdx_ = -1, halfIdx_ = 0, lastIdx_ = -1; uint32_t seed_ = 12345;
+    V v_[6]; float sr_ = 48000, tape_ = 1; long lastStep_ = -1000000, halfStart_ = -1, repStart_ = 0; int offset_ = 0, jumpTo_ = -1, sub_ = -1, repIdx_ = -1, halfIdx_ = 0, lastIdx_ = -1; uint32_t seed_ = 12345;
     Svf fl_, fr_;
 };
 

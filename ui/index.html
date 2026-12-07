@@ -327,6 +327,7 @@ function connect() {
     else if (op === "files") { FILES = JSON.parse(rest); if (ready) buildLive(); }
     else if (op === "memlist") { MEMS = JSON.parse(rest); if (ready && $("#memCard")) { const c = $("#memCard"), b = el("div"); buildMem(b); c.replaceWith(b.firstChild); } }
     else if (op === "brkhold") { const [i, on] = rest.split(" ").map(Number); const b = LV.holds && LV.holds[i]; if (b) b.classList.toggle("on", !!on); }
+    else if (op === "kaksst") { const k = $("#kaksSt"); if (k) k.textContent = rest === "off" ? "" : rest; }
     else if (op === "note") { const i = rest.indexOf("|"); topMsg(i < 0 ? rest : rest.slice(0, i), i < 0 ? "" : rest.slice(i + 1)); }
     else if (op === "usage") { const c = $("#useList"); if (c) { const v = JSON.parse(rest); c.textContent = ""; if (!v.length) c.append(el("span", { class: "hint" }, "Nothing counted yet"));
       v.slice(0, 40).forEach(([k, n]) => c.append(el("span", { class: "memitem" }, el("b", {}, String(n)), " ", k))); } }
@@ -1490,9 +1491,10 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && LEARN.on
 // Kaks automático: toca efectos del máster, filtro y reso de T1-T3, release y octavas del Moog mientras corre el reloj
 { const amt = el("input", { type: "range", min: 0, max: 1, step: 0.05, "aria-label": "How much Kaks plays", title: "How much: a little ↔ wild", style: "width:70px;vertical-align:middle" });
   amt.value = ST["kaks.amt"] ?? 0.5; amt.addEventListener("input", () => send("kaks.amt", Number(amt.value))); regDraw("kaks.amt", () => { amt.value = ST["kaks.amt"]; });
-  const b = toggleKey("kaks.on", "Kaks", (v) => topMsg("Kaks", v ? "on: plays master effects, synth filters, release and Moog octaves while the clock runs. Touch a knob and he lets it go" : "off: everything back as you left it"));
-  b.title = "Automatic Kaks: master effects at phrase ends, synth filter and reso, release and Moog octaves, in time. He never changes your settings: turning him off puts everything back";
-  $("#kaksKey").replaceWith(Object.assign(el("span", { class: "kaksbox" }, b, amt), { id: "kaksKey" })); }
+  const b = toggleKey("kaks.on", "Kaks", (v) => topMsg("Kaks", v ? "on: master effects, synth filters, release, Moog octaves, 303 tune, Fuga de Freón voices when the drums rest, and the break while it plays. Touch a knob and he lets it go" : "off: everything back as you left it"));
+  b.title = "Automatic Kaks, in time while the clock runs: master effects at phrase ends, synth filter, reso and release, Moog octaves, 303 tune rises, sampler voices (One shot pads) when no drums play, break cuts and buttons. He never changes your settings: turning him off puts everything back";
+  const kst = el("span", { id: "kaksSt", class: "hint", style: "font-size:11px;margin-left:6px" });
+  $("#kaksKey").replaceWith(Object.assign(el("span", { class: "kaksbox" }, b, amt, kst), { id: "kaksKey" })); }
 $("#homeKey").replaceWith(Object.assign(confirmKey("↺ Start point", "Go back?", () => { sendRaw("home"); topMsg("Start point", "loading…"); }), { id: "homeKey", title: "Back to your start point (the memory «Home»). Without a screen: on the LPD8, CC bank, hold pads 1 and 8 for 2 s" }));
 kbInfo(); setStatus(false); connect();
 </script>
