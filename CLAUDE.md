@@ -68,6 +68,9 @@ Freon Machine tiene que ser **eficiente y muy estable**. Esto pesa más que cual
 ## Nombres en pantalla
 - Las pistas se ven como en el Oxi de Jorge: los sintes son **T1-T3** (por dentro `t2`-`t4`) y la batería **T4** (por dentro `t1`). Solo cambian los nombres en pantalla; las claves internas y el estado no cambian.
 
+## Papel de cada pista (filosofía de Jorge, 7-12-2026)
+- **T1:** acordes, pads y rellenos en general. **T2:** melodías. **T3:** bajos. (T4: batería.) Tenerlo en cuenta al decidir qué hace cada cosa por pista (por ejemplo, el Kaks automático, los presets o los niveles).
+
 ## Reglas de la batería
 - **Filter y Reso siempre en knobs contiguos**, en todos los kits y en cualquier versión futura (hoy, knobs 7 y 8). Misma función en la misma posición en todos los kits.
 
