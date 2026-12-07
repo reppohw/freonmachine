@@ -11,7 +11,7 @@ Leyenda: **[hecho]** ya arreglado en esta versión · **[propuesta]** espera a q
    `printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/freon-wifi-sin-ahorro.conf && sudo /sbin/iw dev wlan0 set power_save off`
    Ya va también en `deploy/ajustes-pi.sh`, para futuras instalaciones.
 2. **Los «cortes» del Kaks.** [hecho] Eran el filtro y el release de los sintes (el bajo desaparecía y las notas se cortaban), no el audio. El registro no tiene ni un aviso de audio en todo el día.
-3. **Si la Freon se reinicia con el Oxi sonando, el break se queda esperando el Play.** [propuesta] Pasaba también con el Kaks (ya arreglado: ahora arranca si llegan reloj y notas). Los breaks siguen esperando un Play del Oxi, así que tras un cuelgue en directo no vuelven hasta que hagas Stop y Play. Propuesta: el mismo criterio que el Kaks (reloj + notas = en marcha). Ojo: tú usas mucho el Stop como recurso, así que solo contaría si llegan notas del Oxi.
+3. **Si la Freon se reinicia con el Oxi sonando, el break se queda esperando el Play.** [hecho, 7-12: reloj + notas de las pistas sin Stop = en marcha] Pasaba también con el Kaks (ya arreglado: ahora arranca si llegan reloj y notas). Los breaks siguen esperando un Play del Oxi, así que tras un cuelgue en directo no vuelven hasta que hagas Stop y Play. Propuesta: el mismo criterio que el Kaks (reloj + notas = en marcha). Ojo: tú usas mucho el Stop como recurso, así que solo contaría si llegan notas del Oxi.
 4. **Lo que hace el Kaks no queda en `live.freon`** (sí en el audio grabado). [propuesta] Si quieres poder corregir o volver a renderizar un live tocado con Kaks, habría que guardarlo.
 
 ## 2. Motor: fallos y eficiencia
@@ -51,7 +51,7 @@ Lo que ya tiene la Freon: filtro DJ, repeat (con pitch y ternarios), comb, space
 
 Lo que falta y encaja con la filosofía «un mando, a tempo, se suelta limpio en el 1»:
 
-1. **[hecho, 7-12]** **Aislador / kill EQ de DJ** (Octatrack «DJ-style Kill EQ», mezcladores Pioneer, Mixxx). Es el gesto de DJ más típico: quitar el bajo durante 8 compases y devolverlo de golpe en el 1. Un solo mando: hacia la izquierda se van los graves, hacia la derecha los agudos. Gasta poquísimo (filtros Linkwitz-Riley, como el «isolator» de Mixxx). Al Kaks le vendría perfecto para los drops. **Mi primera recomendación.**
+1. **[hecho y quitado, 7-12: Jorge no lo quiere]** **Aislador / kill EQ de DJ** (Octatrack «DJ-style Kill EQ», mezcladores Pioneer, Mixxx). Es el gesto de DJ más típico: quitar el bajo durante 8 compases y devolverlo de golpe en el 1. Un solo mando: hacia la izquierda se van los graves, hacia la derecha los agudos. Gasta poquísimo (filtros Linkwitz-Riley, como el «isolator» de Mixxx). Al Kaks le vendría perfecto para los drops. **Mi primera recomendación.**
 2. **Reverse en el repeat** (el «Backspin» o «Reverse» de Pioneer y Serato). El trozo capturado suena al revés. Es un interruptor más en el repeat que ya existe: casi no gasta.
 3. **Pump** (el bombeo sidechain del house y el techno, a negras). Ahora el gater suave se le acerca; un «pump» de verdad baja de golpe y sube con curva, al ritmo del bombo. Barato.
 4. Descartados por ahora: pitch shifter (gasta mucho y suena raro), compresor de máster (ya está la suma y el limitador).

@@ -265,61 +265,6 @@ private:
     float fs = 0, ic[2][2] = {}, wet = 0;
 };
 
-// ------------------------------------------------------------------ aislador de DJ (kill EQ): un mando, graves a la izquierda, agudos a la derecha
-struct Isolator {
-    // Como el aislador de un mezclador de DJ: el mando a la izquierda baja los graves (por debajo de ~220 Hz) hasta quitarlos
-    // del todo; a la derecha, los agudos (por encima de ~2,5 kHz). Tres bandas con cruces Linkwitz-Riley de 4.º orden (dos
-    // filtros de estado variable en cascada): sumadas suenan planas, solo cambia algo la fase. Al tocar el mando el
-    // aislador entra en 5 ms y al volver al centro sale igual (fundido rápido: sin escalón ni muesca). El mando se suaviza
-    // ~15 ms: sin clics, y pasar de un lado al otro es continuo.
-    float k = 0, sr = 48000;
-    void reset() { for (auto& c : z) for (auto& v : c) v = 0; ks = k; wet = 0; gL = gH = 1; }
-    void process(float* L, float* R, int n) {
-        if (std::fabs(k) < 0.005f && std::fabs(ks) < 0.005f && wet <= 0.0f) { reset(); return; }
-        const float cs = 1.0f - std::exp(-16.0f / (0.015f * sr)), ws = 16.0f / (0.005f * sr);
-        Xo hi, lo; hi.set(2500.0f, sr); lo.set(220.0f, sr);
-        for (int o = 0; o < n; o += 16) {
-            const int m = std::min(16, n - o);
-            ks += (k - ks) * cs; if (std::fabs(k - ks) < 1e-4f) ks = k;
-            const float a = std::clamp(std::fabs(ks), 0.0f, 1.0f), g = a >= 0.98f ? 0.0f : (1.0f - a) * (1.0f - a);   // a mitad: −12 dB; al final: fuera
-            const float gL1 = ks < 0 ? g : 1.0f, gH1 = ks > 0 ? g : 1.0f;
-            const float w1 = a >= 0.005f ? std::min(1.0f, wet + ws) : std::max(0.0f, wet - ws);
-            const float im = 1.0f / static_cast<float>(m), dw = (w1 - wet) * im, dl = (gL1 - gL) * im, dh = (gH1 - gH) * im;
-            float* chn[2] = {L + o, R + o};
-            for (int c = 0; c < 2; ++c) {
-                float* s = z[c]; float w = wet, l = gL, h = gH;
-                for (int i = 0; i < m; ++i) {
-                    const float x = chn[c][i];
-                    float b0, b1, b2, b3;
-                    hi.split(x, s, b0, b3);        // por debajo y por encima de 2,5 kHz
-                    lo.split(b0, s + 6, b1, b2);   // lo de abajo, por debajo y por encima de 220 Hz
-                    w += dw; l += dl; h += dh;
-                    chn[c][i] = x + (b1 * l + b2 + b3 * h - x) * w;
-                }
-            }
-            wet = w1; gL = gL1; gH = gH1;
-        }
-        bool ok = true; for (auto& c : z) for (float v : c) ok = ok && std::isfinite(v);
-        if (!ok) reset();
-    }
-private:
-    // un cruce LR4: etapa 1 sobre la señal da paso bajo y paso alto de 2.º orden; la etapa 2 repite cada uno (6 estados)
-    struct Xo {
-        float a1 = 0, a2 = 0, a3 = 0;
-        static constexpr float kq = 1.41421356f;   // Butterworth: Q = 0,707
-        void set(float fc, float rate) { const float g = std::tan(kPi * fc / rate); a1 = 1.0f / (1.0f + g * (g + kq)); a2 = g * a1; a3 = g * a2; }
-        void stage(float x, float* s, float& v1, float& v2) const {
-            const float v3 = x - s[1]; v1 = a1 * s[0] + a2 * v3; v2 = s[1] + a2 * s[0] + a3 * v3; s[0] = 2.0f * v1 - s[0]; s[1] = 2.0f * v2 - s[1];
-        }
-        void split(float x, float* s, float& low, float& high) const {
-            float v1, v2; stage(x, s, v1, v2); const float lp = v2, hp = x - kq * v1 - v2;
-            stage(lp, s + 2, v1, v2); low = v2;
-            stage(hp, s + 4, v1, v2); high = hp - kq * v1 - v2;
-        }
-    };
-    float ks = 0, wet = 0, gL = 1, gH = 1, z[2][12] = {};
-};
-
 // ------------------------------------------------------------------ línea de retardo con lectura fraccional
 // Línea de retardo con tamaño potencia de 2 (lecturas con máscara, sin divisiones)
 struct DelayLine {

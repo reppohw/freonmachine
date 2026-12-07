@@ -391,8 +391,6 @@ const hz = (v) => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + "k" : Ma
 const secs = (v) => (v < 1 ? Math.round(v * 1000) + " ms" : v.toFixed(2) + " s");
 const PCT = (v) => Math.round(v * 100) + "%";
 const panf = (v) => (Math.abs(v) < 0.02 ? "C" : (v < 0 ? "L" : "R") + Math.round(Math.abs(v) * 100));
-// aislador: a la izquierda los graves, a la derecha los agudos; ganancia (1 − a)² (a mitad, −12 dB; al final, fuera)
-const isof = (v) => { const a = Math.abs(v); if (a < 0.005) return "—"; const db = a >= 0.98 ? "off" : (40 * Math.log10(1 - a)).toFixed(0) + " dB"; return (v < 0 ? "Bass " : "Highs ") + db; };
 const djf = (v) => (v < -0.02 ? "LP " : v > 0.02 ? "HP " : "") + (Math.abs(v) > 0.02 ? Math.round(Math.abs(v) * 100) : "—");
 const dbf = (v) => (v > 0 ? "+" : "") + (Math.round(v * 2) / 2) + " dB";
 const lvlDb = (g) => (g <= 0.0001 ? "−∞" : (20 * Math.log10(g)).toFixed(1)) + " dB";
@@ -958,12 +956,11 @@ const MFX_ALL = [
   { n: "Comb", a: "m.comb", af: PCT, b: "m.cbPitch", bl: "Pitch", bmin: 24, bmax: 96, bstep: 1, bf: (v) => String(Math.round(v)), bdef: 48, more: [["m.cbFb", "Feedback", 0, 1, 0.01, PCT, 0.8], ["m.cbDamp", "Damp", 0, 1, 0.01, PCT, 0.3]] },
   { n: "Chorus", a: "m.chorus", af: PCT, b: "m.chRate", bl: "Rate", bmin: 0, bmax: 1, bstep: 0.01, bf: (v) => (0.1 * Math.pow(50, v)).toFixed(2) + " Hz", bdef: 0.4, more: [["m.chDepth", "Depth", 0, 1, 0.01, PCT, 0.5]] },
   { n: "Lo-Fi", a: "m.lofi", af: PCT, b: "m.lfSrr", bl: "Rate", bmin: 0, bmax: 1, bstep: 0.01, bf: (v) => "÷" + (1 + v * v * 39).toFixed(1), bdef: 0.4, more: [["m.lfBits", "Bits", 0, 1, 0.01, (v) => (16 - 14 * v).toFixed(1), 0.4], ["m.lfAm", "AM", 0, 1, 0.01, (v) => (v < 0.02 ? "Off" : Math.round(1500 * v * v) + " Hz"), 0]] },
-  { n: "Isolator", a: "m.iso", amin: -1, af: isof, hint: "Left: bass out (below 220 Hz). Right: highs out (above 2.5 kHz)." },
   { n: "Spatializer", a: "m.width", af: PCT, b: "m.wBass", bl: "Mono bass", bmin: 0, bmax: 1, bstep: 0.01, bf: (v) => Math.round(60 * Math.pow(5, v)) + " Hz", bdef: 0.5 },
   { n: "Sweep", a: "m.sweep", af: PCT, b: "m.swRate", bl: "Rate", bmin: 0, bmax: 5, bstep: 1, bf: (v) => ["1/4", "1/2", "1 bar", "2 bars", "4 bars", "8 bars"][Math.round(v)], bdef: 2, more: [["m.swDepth", "Depth", 0, 1, 0.01, PCT, 0.7], ["m.swFb", "Feedback", 0, 0.9, 0.01, PCT, 0.4]], tog: ["m.swMode", "Flanger"] }];
 // La vista: 8 efectos, cada uno con Amount y su parámetro principal; el resto de ajustes, plegados en «More».
 // (Gater, Chorus, Spatializer y Sweep siguen en el motor y en las combinaciones guardadas, pero no en la vista.)
-const MFX_VIEW = ["Filter", "Isolator", "Repeat", "Comb", "Space", "Throw", "Tape stop", "Riser", "Lo-Fi"];
+const MFX_VIEW = ["Filter", "Repeat", "Comb", "Space", "Throw", "Tape stop", "Riser", "Lo-Fi"];
 const MFX = MFX_VIEW.map(n => MFX_ALL.find(m => m.n === n)).filter(Boolean).map(m => m.n === "Throw" ? { ...m, n: "Delay" } : m);
 function buildMaster() {
   const box = $("#masterFx"); box.textContent = "";
@@ -993,7 +990,7 @@ function buildMaster() {
   mixUI.bcRead = el("span", { class: "hint" }, "No reduction");
   const bus = el("div", { class: "blk" }, el("span", { class: "label" }, "Bus compressor"), toggleKey("m.bcOn", "On", (v) => topMsg("Bus compressor", v ? "on" : "off: no compression, Air or Makeup")), toggleKey("m.bcBass", "Bass through", (v) => topMsg("Bass through", v ? "kick and bass no longer trigger the compression: the low end stays (try Attack 20-30 ms)" : "off: the whole mix triggers it")), selK("m.bcRatio", [[0, "2:1"], [1, "4:1"], [2, "10:1"]], "Ratio"), bk, mixUI.bcRead);
   // 8 combinaciones: guardar y disparar
-  const FXN = { "m.filt": "Filter", "m.rep": "Repeat", "m.gate": "Gater", "m.riser": "Riser", "m.space": "Space", "m.throw": "Delay", "m.tape": "Tape", "m.comb": "Comb", "m.sweep": "Sweep", "m.drive": "Dist", "m.chorus": "Chorus", "m.width": "Spatializer", "m.lofi": "Lo-Fi", "m.iso": "Isolator" };
+  const FXN = { "m.filt": "Filter", "m.rep": "Repeat", "m.gate": "Gater", "m.riser": "Riser", "m.space": "Space", "m.throw": "Delay", "m.tape": "Tape", "m.comb": "Comb", "m.sweep": "Sweep", "m.drive": "Dist", "m.chorus": "Chorus", "m.width": "Spatializer", "m.lofi": "Lo-Fi" };
   // nombre de un slot: los efectos que usa; si es una macro aprendida, sus parámetros
   const pname = (k) => { const m = MFX_ALL.find(f => f.a === k || f.b === k || (f.more || []).some(x => x[0] === k)); if (!m) return k.slice(2); if (m.a === k) return m.n; if (m.b === k) return `${m.n} ${m.bl}`; const x = m.more.find(x => x[0] === k); return `${m.n} ${x[1]}`; };
   const cbName = (n) => { const ks = String(ST[`cb.${n}.keys`] || "").split(",").filter(Boolean); if (ks.length) return ks.map(pname).join(" + ");

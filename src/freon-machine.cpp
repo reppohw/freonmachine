@@ -133,9 +133,9 @@ const char* kSubKeys[8] = {"ch", "on", "oct", "tone", "glide", "vol", "mode", "s
 // Parámetros de canal y grupo (mismo orden en las claves y en el audio)
 enum SP { SP_LVL, SP_PAN, SP_MUTE, SP_SOLO, SP_CUE, SP_OUT, SP_DTYPE, SP_DRIVE, SP_DTONE, SP_DMIX, SP_LOW, SP_MID, SP_HIGH, SP_LIM, SP_SC, SP_SCAMT, SP_SCREL, SP_S0, SP_S1, SP_S2, SP_S3, SP_FILT, SP_RES, SP_TRIM, SP_PUNCH, SP_CRUSH, SP_COUNT };
 const char* kSP[SP_COUNT] = {"lvl", "pan", "mute", "solo", "cue", "out", "dtype", "drive", "dtone", "dmix", "low", "mid", "high", "lim", "sc", "scAmt", "scRel", "s0", "s1", "s2", "s3", "filt", "res", "trim", "punch", "crush"};
-enum MP { MP_VOL, MP_LIM, MP_CUELVL, MP_CUEMODE, MP_DTYPE, MP_DRIVE, MP_DTONE, MP_DMIX, MP_FILT, MP_RES, MP_REP, MP_GDIV, MP_GATE, MP_RISER, MP_SPACE, MP_SPSIZE, MP_THROW, MP_TDIV, MP_TFB, MP_TAPE, MP_BPM, MP_CLOCK, MP_RDECAY, MP_RNOISE, MP_TAPESM, MP_RSIZE, MP_FENV, MP_RPITCH, MP_GSHAPE, MP_GPAN, MP_SPDAMP, MP_SPFRZ, MP_TTONE, MP_COMB, MP_CBPITCH, MP_CBFB, MP_CBDAMP, MP_SWEEP, MP_SWRATE, MP_SWDEPTH, MP_SWFB, MP_SWMODE, MP_SUM, MP_BCOMP, MP_BCRAT, MP_BCATK, MP_BCREL, MP_BCMIX, MP_BCAIR, MP_BCMKP, MP_CLIP, MP_CHORUS, MP_CHRATE, MP_CHDEPTH, MP_WIDTH, MP_WBASS, MP_THFRZ, MP_LOFI, MP_LFSRR, MP_LFBITS, MP_LFAM, MP_SPTYPE, MP_RTRI, MP_BCON, MP_BCBASS, MP_LPF, MP_HPF, MP_ISO, MP_COUNT };   // MP_SUM ya no se usa
-const char* kMP[MP_COUNT] = {"vol", "lim", "cueLvl", "cueMode", "dtype", "drive", "dtone", "dmix", "filt", "res", "rep", "gdiv", "gate", "riser", "space", "spSize", "throw", "throwDiv", "throwFb", "tape", "bpm", "clock", "rDecay", "rNoise", "tapeSm", "rSize", "fEnv", "rPitch", "gShape", "gPan", "spDamp", "spFrz", "tTone", "comb", "cbPitch", "cbFb", "cbDamp", "sweep", "swRate", "swDepth", "swFb", "swMode", "sum", "bcomp", "bcRatio", "bcAtk", "bcRel", "bcMix", "bcAir", "bcMkp", "clip", "chorus", "chRate", "chDepth", "width", "wBass", "thFrz", "lofi", "lfSrr", "lfBits", "lfAm", "spType", "rTri", "bcOn", "bcBass", "lpf", "hpf", "iso"};
-const float kMpDef[MP_COUNT] = {0.85f, -1.5f, 0.8f, 0, 0, 0, 1, 1, 0, 1.4f, 0, 2, 0, 0, 0, 0.7f, 0, 6, 0.55f, 0, 120, 1, 0, 0.5f, 0.5f, 2, 0, 0, 0, 0, 0.53f, 0, 0.7f, 0, 48, 0.8f, 0.3f, 0, 2, 0.7f, 0.4f, 0, 0, 0, 1, 10, 0.3f, 1, 0, 0, 1, 0, 0.4f, 0.5f, 0, 0.5f, 0, 0, 0.4f, 0.4f, 0, 0, 0, 1, 0, 0, 0, 0};
+enum MP { MP_VOL, MP_LIM, MP_CUELVL, MP_CUEMODE, MP_DTYPE, MP_DRIVE, MP_DTONE, MP_DMIX, MP_FILT, MP_RES, MP_REP, MP_GDIV, MP_GATE, MP_RISER, MP_SPACE, MP_SPSIZE, MP_THROW, MP_TDIV, MP_TFB, MP_TAPE, MP_BPM, MP_CLOCK, MP_RDECAY, MP_RNOISE, MP_TAPESM, MP_RSIZE, MP_FENV, MP_RPITCH, MP_GSHAPE, MP_GPAN, MP_SPDAMP, MP_SPFRZ, MP_TTONE, MP_COMB, MP_CBPITCH, MP_CBFB, MP_CBDAMP, MP_SWEEP, MP_SWRATE, MP_SWDEPTH, MP_SWFB, MP_SWMODE, MP_SUM, MP_BCOMP, MP_BCRAT, MP_BCATK, MP_BCREL, MP_BCMIX, MP_BCAIR, MP_BCMKP, MP_CLIP, MP_CHORUS, MP_CHRATE, MP_CHDEPTH, MP_WIDTH, MP_WBASS, MP_THFRZ, MP_LOFI, MP_LFSRR, MP_LFBITS, MP_LFAM, MP_SPTYPE, MP_RTRI, MP_BCON, MP_BCBASS, MP_LPF, MP_HPF, MP_COUNT };   // MP_SUM ya no se usa
+const char* kMP[MP_COUNT] = {"vol", "lim", "cueLvl", "cueMode", "dtype", "drive", "dtone", "dmix", "filt", "res", "rep", "gdiv", "gate", "riser", "space", "spSize", "throw", "throwDiv", "throwFb", "tape", "bpm", "clock", "rDecay", "rNoise", "tapeSm", "rSize", "fEnv", "rPitch", "gShape", "gPan", "spDamp", "spFrz", "tTone", "comb", "cbPitch", "cbFb", "cbDamp", "sweep", "swRate", "swDepth", "swFb", "swMode", "sum", "bcomp", "bcRatio", "bcAtk", "bcRel", "bcMix", "bcAir", "bcMkp", "clip", "chorus", "chRate", "chDepth", "width", "wBass", "thFrz", "lofi", "lfSrr", "lfBits", "lfAm", "spType", "rTri", "bcOn", "bcBass", "lpf", "hpf"};
+const float kMpDef[MP_COUNT] = {0.85f, -1.5f, 0.8f, 0, 0, 0, 1, 1, 0, 1.4f, 0, 2, 0, 0, 0, 0.7f, 0, 6, 0.55f, 0, 120, 1, 0, 0.5f, 0.5f, 2, 0, 0, 0, 0, 0.53f, 0, 0.7f, 0, 48, 0.8f, 0.3f, 0, 2, 0.7f, 0.4f, 0, 0, 0, 1, 10, 0.3f, 1, 0, 0, 1, 0, 0.4f, 0.5f, 0, 0.5f, 0, 0, 0.4f, 0.4f, 0, 0, 0, 1, 0, 0, 0};
 // Distorsión: Hard, Fuzz y Bitcrusher
 const int kDistMap[2] = {D_FUZZ, D_BITS};
 inline int distType(float v) { return kDistMap[std::clamp(static_cast<int>(v), 0, 1)]; }
@@ -228,7 +228,7 @@ struct Audio {
     NoteSet held[NT];
     Strip st[NCH], grp[NGRP];
     SendFx fx[NSEND]; float fxTail[NSEND] = {};
-    MasterFx mfx; Dist mdist; DJFilter mdj, mlpf, mhpf; Isolator miso; LookLimiter mlim; BusComp bcomp; std::atomic<float> bcGrDb{0};   // mlpf, mhpf: LPF y HPF propios (knobs 1 y 2 del LPD8), además del filtro DJ
+    MasterFx mfx; Dist mdist; DJFilter mdj, mlpf, mhpf; LookLimiter mlim; BusComp bcomp; std::atomic<float> bcGrDb{0};   // mlpf, mhpf: LPF y HPF propios (knobs 1 y 2 del LPD8), además del filtro DJ
     float mp[MP_COUNT]; float sumG = 0, fEnvS = 0;
     // reparto entre núcleos: cada tarea escribe solo en lo suyo
     Parallel par; float monoT[NT][BLK]; float fxOutL[NSEND][BLK], fxOutR[NSEND][BLK]; bool fxRun[NSEND] = {}; std::atomic<bool> fxBad[NSEND];
@@ -266,7 +266,7 @@ struct Audio {
     std::atomic<uint64_t> calls{0}; std::atomic<unsigned> xruns{0}, late{0};      // vigilante: el audio sigue vivo
     std::atomic<unsigned> blkFrames{256};   // tamaño del bloque de la interfaz abierta (para saber cuántas llamadas por segundo son normales)
     std::atomic<float> bpmPub{120}; std::atomic<bool> clkPub{false}, runPub{false};   // copias seguras para el hilo de control
-    std::atomic<int> act[NT]; std::atomic<int> dact[8]; std::atomic<unsigned> drumHits{0}, noteHits{0}; std::atomic<int> sact[kPads];   // drumHits: golpes que suenan; noteHits: notas de cualquier pista (para el Kaks automático)
+    std::atomic<int> act[NT]; std::atomic<int> dact[8]; std::atomic<unsigned> drumHits{0}; std::atomic<int> sact[kPads];   // drumHits: golpes que suenan (para el Kaks automático)
     // visuales (ui/nevera.html): copia del máster y golpes, solo mientras hay una pantalla de visuales conectada.
     // vhit: bits 0-7 sonidos de batería, 8-11 pistas, 12 sampler. posPub: posición del reloj en semicorcheas
     rec::DiskRing vring; std::atomic<bool> visOn{false}; std::atomic<uint32_t> vhit{0}; std::atomic<double> posPub{0};
@@ -296,7 +296,7 @@ struct Audio {
         for (auto& s : st) s.prepare(sr);
         for (auto& g : grp) g.prepare(sr);
         for (auto& f : fx) f.prepare(sr);
-        mfx.prepare(sr); mdist.prepare(sr); mdj.sr = sr; mlpf.sr = sr; mhpf.sr = sr; miso.sr = sr; mlim.prepare(sr); bcomp.prepare(sr);
+        mfx.prepare(sr); mdist.prepare(sr); mdj.sr = sr; mlpf.sr = sr; mhpf.sr = sr; mlim.prepare(sr); bcomp.prepare(sr);
         // Crush de los grupos: copia muy comprimida para mezclar en paralelo (al estilo «New York»): umbral −24 dB, 10:1, ataque 2 ms, release 150 ms
         for (auto& c : gcomp) { c.prepare(sr); c.amount = 1; c.ratio = 2; c.attack = 2; c.release = 0.15f; }
         for (auto& p : peak) p = 0;
@@ -361,7 +361,7 @@ struct Audio {
     }
     void noteOn(int t, int n, int v) {
         if (t < 0 || t >= NT) return;
-        act[t] = 1; vhit.fetch_or(1u << (8 + t), std::memory_order_relaxed); noteHits.fetch_add(1, std::memory_order_relaxed);
+        act[t] = 1; vhit.fetch_or(1u << (8 + t), std::memory_order_relaxed);
         if (t == 0) { const int l = drums.noteOn(n, v); if (l >= 0 && !drums.lane[static_cast<size_t>(l)].mute) { dact[l] = 1; drumHits.fetch_add(1, std::memory_order_relaxed); vhit.fetch_or(1u << l, std::memory_order_relaxed); } return; }
         held[t].add(n); vnote[t].store(n, std::memory_order_relaxed);
         mel[t].noteOn(n, v);
@@ -387,7 +387,7 @@ struct Audio {
             case MP_BCOMP: bcomp.amount = v; break; case MP_BCRAT: bcomp.ratio = v; break; case MP_BCATK: bcomp.attack = v; break; case MP_BCREL: bcomp.release = v; break; case MP_BCMIX: bcomp.mix = v; break; case MP_BCAIR: bcomp.air = v; break; case MP_BCMKP: bcomp.makeup = v; break; case MP_BCON: bcomp.on = v >= 0.5f; break; case MP_BCBASS: bcomp.bassThru = v >= 0.5f; break;
             case MP_SWEEP: mfx.sweep = v; break; case MP_SWRATE: mfx.swRate = v; break; case MP_SWDEPTH: mfx.swDepth = v; break; case MP_SWFB: mfx.swFb = v; break; case MP_SWMODE: mfx.swMode = v; break;
             case MP_CHORUS: mfx.chorus = v; break; case MP_CHRATE: mfx.chRate = v; break; case MP_CHDEPTH: mfx.chDepth = v; break; case MP_WIDTH: mfx.width = v; break; case MP_WBASS: mfx.wBass = v; break; case MP_THFRZ: mfx.thFreeze = v >= 0.5f; break;
-            case MP_LOFI: mfx.lofi = v; break; case MP_LFSRR: mfx.lfSrr = v; break; case MP_LFBITS: mfx.lfBits = v; break; case MP_LFAM: mfx.lfAm = v; break; case MP_SPTYPE: mfx.spType = v; break; case MP_RTRI: mfx.repTri = v >= 0.5f; break; case MP_ISO: miso.k = v; break;
+            case MP_LOFI: mfx.lofi = v; break; case MP_LFSRR: mfx.lfSrr = v; break; case MP_LFBITS: mfx.lfBits = v; break; case MP_LFAM: mfx.lfAm = v; break; case MP_SPTYPE: mfx.spType = v; break; case MP_RTRI: mfx.repTri = v >= 0.5f; break;
             default: break;
         }
     }
@@ -458,6 +458,9 @@ struct Audio {
         }
         for (int t = 0; t < NT; ++t) {
             if (ch[t] != chn) continue;
+            // el Oxi ya sonaba cuando se arrancó la Freon o se enchufó (no vio su Play): si llegan reloj y notas de sus pistas y no
+            // ha habido Stop, está en marcha. Tras un Stop del Oxi hace falta su Play, como siempre (Jorge usa el Stop para tocar)
+            if (type == 0x90 && m.d2 > 0 && !running && !extStop && clkOn()) running = true;
             if (type == 0x90 && m.d2 > 0) noteOn(t, m.d1, m.d2);
             else if (type == 0x80 || type == 0x90) noteOff(t, m.d1);
             else if (m.d1 == 120 || m.d1 == 123) { if (t > 0) { mel[t].allOff(); held[t].clear(); } }
@@ -658,11 +661,10 @@ struct Audio {
         // Resonancia suave fija (la del filtro DJ puede estar muy alta y aquí chillaría)
         mlpf.f = -std::clamp(mp[MP_LPF], 0.0f, 1.0f); mlpf.res = mp[MP_RES]; mlpf.process(L, R, k);   // LPF y HPF: con la reso del filtro del máster (antes, fija y baja)
         mhpf.f = std::clamp(mp[MP_HPF], 0.0f, 1.0f); mhpf.res = mp[MP_RES]; mhpf.process(L, R, k);
-        miso.process(L, R, k);   // aislador de DJ: quita graves (izquierda) o agudos (derecha)
         mfx.process(L, R, k, bpm, pos);
         // avería: un valor imposible o desmesurado (más de +36 dB) deja el bloque en silencio y reinicia los efectos, nunca ruido
         { float acc = 0, top = 0; for (int i = 0; i < k; ++i) { acc += L[i] + R[i]; top = std::max(top, std::max(std::fabs(L[i]), std::fabs(R[i]))); }
-          if (!std::isfinite(acc) || !(top < 64.0f)) { std::fill(L, L + k, 0.0f); std::fill(R, R + k, 0.0f); mfx.reset(); mdist.reset(); mdj.reset(); mlpf.reset(); mhpf.reset(); miso.reset(); bcomp.reset(); } }
+          if (!std::isfinite(acc) || !(top < 64.0f)) { std::fill(L, L + k, 0.0f); std::fill(R, R + k, 0.0f); mfx.reset(); mdist.reset(); mdj.reset(); mlpf.reset(); mhpf.reset(); bcomp.reset(); } }
         bcomp.process(L, R, k); bcGrDb.store(bcomp.lastGrDb, std::memory_order_relaxed);   // compresor de bus: une la mezcla antes del volumen y el limitador
         { const float vol = mp[MP_VOL], d = (vol - volP) * rk; float a = volP;
           for (int i = 0; i < k; ++i) { a += d; L[i] *= a; R[i] *= a; } volP = vol; }
@@ -1180,7 +1182,7 @@ struct Control {
             return true;
         }
         if (k.rfind("m.", 0) == 0) {
-            static const std::map<std::string, std::pair<float, float>> R = {{"vol", {0, 1.5f}}, {"lim", {-12, 0}}, {"cueLvl", {0, 1.2f}}, {"cueMode", {0, 2}}, {"dtype", {0, 1}}, {"filt", {-1, 1}}, {"iso", {-1, 1}}, {"res", {0.7f, 15}},
+            static const std::map<std::string, std::pair<float, float>> R = {{"vol", {0, 1.5f}}, {"lim", {-12, 0}}, {"cueLvl", {0, 1.2f}}, {"cueMode", {0, 2}}, {"dtype", {0, 1}}, {"filt", {-1, 1}}, {"res", {0.7f, 15}},
                 {"gdiv", {0, 3}}, {"throwDiv", {0, 9}}, {"bpm", {40, 220}}, {"rSize", {0, 5}}, {"spType", {0, 3}}, {"rPitch", {-1, 1}}, {"bcRatio", {0, 2}}, {"bcAtk", {0.1f, 30}}, {"bcRel", {0.05f, 1.2f}}, {"bcMkp", {-6, 12}}, {"cbPitch", {24, 96}}, {"swRate", {0, 5}}};
             const auto it = R.find(k.substr(2)); if (it != R.end()) { lo = it->second.first; hi = it->second.second; } else { lo = 0; hi = 1; }
             return true;
@@ -1349,7 +1351,7 @@ struct Control {
     static const std::vector<CbFx>& cbFx() {
         static const std::vector<CbFx> F = {{"m.filt", {"m.res", "m.fEnv"}}, {"m.rep", {"m.rSize", "m.rDecay", "m.rPitch", "m.rTri"}}, {"m.gate", {"m.gdiv", "m.gShape", "m.gPan"}}, {"m.riser", {"m.rNoise"}},
             {"m.space", {"m.spSize", "m.spDamp", "m.spFrz", "m.spType"}}, {"m.throw", {"m.throwDiv", "m.throwFb", "m.tTone", "m.thFrz"}}, {"m.tape", {"m.tapeSm"}}, {"m.comb", {"m.cbPitch", "m.cbFb", "m.cbDamp"}},
-            {"m.sweep", {"m.swRate", "m.swDepth", "m.swFb", "m.swMode"}}, {"m.drive", {"m.dtype", "m.dtone", "m.dmix"}}, {"m.chorus", {"m.chRate", "m.chDepth"}}, {"m.width", {"m.wBass"}}, {"m.lofi", {"m.lfSrr", "m.lfBits", "m.lfAm"}}, {"m.iso", {}}};
+            {"m.sweep", {"m.swRate", "m.swDepth", "m.swFb", "m.swMode"}}, {"m.drive", {"m.dtype", "m.dtone", "m.dmix"}}, {"m.chorus", {"m.chRate", "m.chDepth"}}, {"m.width", {"m.wBass"}}, {"m.lofi", {"m.lfSrr", "m.lfBits", "m.lfAm"}}};
         return F;
     }
     struct CbItem { std::string k; float base, to; bool amt; float from = 0; bool fixed = false; };   // fixed: macro aprendida (va de «from» a «to»)
@@ -2201,13 +2203,13 @@ struct Control {
     // estés usando no lo toca.
     struct KMove { const char* k; const char* gate; float v0, v1; double from, to; float curve; };
     std::map<std::string, float> kOut_; std::map<std::string, std::chrono::steady_clock::time_point> kHand_;
-    std::chrono::steady_clock::time_point kLast_{}, kJorgeM_{}, kJorgeB_{}, kNoteAt_{}; unsigned kNoteN_ = 0;
+    std::chrono::steady_clock::time_point kLast_{}, kJorgeM_{}, kJorgeB_{};
     std::mt19937 kRng_{20261207u};
     std::vector<KMove> kMoves_;
-    long kPhrase_ = -1, kStep_ = -1, kOctBar_ = -1, kOctBlk_ = -1, kVoiceNext_ = 0, kBrkBar_ = -1;
+    long kPhrase_ = -1, kStep_ = -1, kVoiceNext_ = 0, kBrkBar_ = -1; double kOctLen_ = 64; int kOctLog_ = -1;
     int kArc_ = 0, kOctMode_ = 0, kVoiceLast_ = -1, kBrkHold_ = -1, kBrkHoldI_ = -1, kBrkHoldFrom_ = 99, kTuneMode_ = 0;
-    bool kOct_ = false, kOctDown_ = false, kTune_ = false, kIn_ = false;
-    unsigned kOctPat_ = 0, kOct8Pat_ = 0, kOctQPat_ = 0, kBrkPat_ = 0, kDrumN_ = 0;
+    bool kOct_ = false, kTune_ = false, kIn_ = false;
+    unsigned kBrkPat_ = 0, kDrumN_ = 0;
     int kBrkSl_[16] = {};
     float kInt_ = 0.5f, kTuneTop_ = 12, kTuneLen_ = 64;
     int kSty_[3] = {}, kRelSty_[3] = {};
@@ -2224,7 +2226,7 @@ struct Control {
     void kaksTouch(const std::string& k) {
         if (k == "kaks.on" || k == "kaks.amt") return;
         const auto now = std::chrono::steady_clock::now();
-        static const std::set<std::string> M = {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt", "m.iso"};   // los efectos del máster
+        static const std::set<std::string> M = {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt"};   // los efectos del máster
         if (M.count(k)) kJorgeM_ = now;
         kOut_.erase(k); kHand_[k] = now + std::chrono::seconds(10);
     }
@@ -2256,13 +2258,16 @@ struct Control {
         kInt_ = fin ? 1.0f : A[kArc_][phrase % 4];
         const float I = kInt_;
         kMoves_.clear();
+        // el Delay del máster quita el seco al subir (a tope solo quedan las repeticiones): a 1 la música desaparecía hasta el
+        // primer eco, un «microcorte» al final de frase (Jorge, 7-12-2026). A 0,5 el seco solo baja ~2,5 dB y el eco se oye
+        constexpr float kThrow = 0.5f;
         std::string fx = "nothing";
         const bool jorgeM = std::chrono::steady_clock::now() - kJorgeM_ < std::chrono::seconds(20);
         if (jorgeM) fx = "you're on the master";
         else if (kRand() < std::min(0.95f, 0.25f + 0.45f * I + 0.35f * amt)) {
             const double L = kRand() < 0.4f + 0.3f * I ? 64 : 32;   // subidones de 4 o 2 compases
             const std::string bars = L > 40 ? " 4 bars" : " 2 bars";
-            const int g = kPick({1.0f, 0.8f, 0.8f, 0.9f, 0.6f, 0.4f + 0.6f * I, 0.4f, 0.5f + 0.5f * I});
+            const int g = kPick({1.0f, 0.8f, 0.8f, 0.9f, 0.6f, 0.4f + 0.6f * I, 0.4f});
             bool build = false;
             switch (g) {
             case 0: {   // repeat: el último tiempo a 1/16, o un redoble que se acelera
@@ -2285,7 +2290,7 @@ struct Control {
                 fx = "soft gater"; break; }
             case 2: {   // throw al delay
                 const double a = kPick({1.0f, 1.0f, 0.5f}) == 0 ? 126 : kRand() < 0.6f ? 124 : 122;
-                kMoves_.push_back({"m.throw", "m.throw", 1, 1, a, 128, 1}); fx = "throw"; break; }
+                kMoves_.push_back({"m.throw", "m.throw", kThrow, kThrow, a, 128, 1}); fx = "throw"; break; }
             case 3: {   // paso bajo que se cierra (hasta ~700-1000 Hz, sin cerrar del todo)
                 const float to = -(0.35f + 0.15f * kRand());
                 kMoves_.push_back({"m.filt", "m.filt", 0, to, 128 - L, 128, 1.5f}); fx = "low-pass" + bars; build = true; break; }
@@ -2295,22 +2300,19 @@ struct Control {
             case 5: {   // riser (sin llegar arriba del todo: a tope casi lo quitaba todo)
                 const float to = 0.5f + 0.15f * kRand();
                 kMoves_.push_back({"m.riser", "m.riser", 0, to, 128 - L, 128, 1}); fx = "riser" + bars; build = true; break; }
-            case 7: {   // drop de DJ: el aislador quita los graves el último compás (o los dos últimos) y vuelven de golpe en el 1
-                const double a = I > 0.6f && kRand() < 0.4f ? 96 : 112;
-                kMoves_.push_back({"m.iso", "m.iso", -1, -1, a, 128, 1}); fx = a < 100 ? "bass out 2 bars" : "bass out"; break; }
             default: {   // space: la reverb larga crece en el último compás
                 const float to = 0.3f + 0.1f * kRand();
                 kMoves_.push_back({"m.space", "m.space", 0, to, 112, 128, 2}); fx = "space"; break; }
             }
             // remate encima de un subidón
             if (build && kRand() < 0.25f + 0.4f * I) {
-                if (kRand() < 0.5f) { kMoves_.push_back({"m.throw", "m.throw", 1, 1, 126, 128, 1}); fx += " + throw"; }
+                if (kRand() < 0.5f) { kMoves_.push_back({"m.throw", "m.throw", kThrow, kThrow, 126, 128, 1}); fx += " + throw"; }
                 else { kMoves_.push_back({"m.rSize", "m.rep", 4, 4, 124, 128, 1}); kMoves_.push_back({"m.rep", "m.rep", 1, 1, 124, 128, 1}); fx += " + repeat"; }
             }
         }
         // un detalle a mitad de frase (al cerrar el compás 4)
         if (!jorgeM && kRand() < 0.1f + 0.3f * I * amt) {
-            if (kRand() < 0.6f) kMoves_.push_back({"m.throw", "m.throw", 0.8f, 0.8f, 62, 64, 1});
+            if (kRand() < 0.6f) kMoves_.push_back({"m.throw", "m.throw", kThrow, kThrow, 62, 64, 1});
             else { kMoves_.push_back({"m.rSize", "m.rep", 4, 4, 62, 64, 1}); kMoves_.push_back({"m.rep", "m.rep", 1, 1, 62, 64, 1}); }
             fx += " · mid accent";
         }
@@ -2325,20 +2327,22 @@ struct Control {
             kRel_[t] = kRelSty_[t] == 1 ? (kRand() * 2.0f - 1.0f) * 0.8f * amt : 0.4f + 0.4f * amt;   // en octavas (alargar hasta ×1,7; acortar, poco)
         }
         kOct_ = kRand() < 0.2f + 0.35f * amt + 0.2f * I;
+        // escalera de octavas (Jorge, 7-12): sube de octava en octava hasta 2-3 por encima y vuelve. Dura los últimos 2, 4 u 8 compases
+        // de la frase; o cae de golpe en el 1, o baja otra vez escalón a escalón
+        if (kOct_) { static const float OL[3] = {32, 64, 128}; kOctLen_ = OL[kPick({0.6f, 1.0f, 0.4f + 0.6f * I})]; kOctMode_ = kPick({1.0f, 0.7f}); }
         kTune_ = fin ? kRand() < 0.8f : phrase % 4 == 3 && kRand() < 0.2f + 0.35f * amt;
         if (kTune_) { kTuneLen_ = kRand() < 0.5f ? 64.0f : 128.0f; static const float T[5] = {7, 12, 12, 19, 24}; kTuneTop_ = T[kPick({1, 1, 1, 0.5f, 0.5f})]; kTuneMode_ = kPick({1.0f, 0.6f, 0.6f}); }
         std::string s = "end: " + fx;
-        if (kOct_) s += " · octaves";
+        if (kOct_) s += kOctMode_ == 0 ? " · octave climb" : " · octaves up and down";
         if (kTune_) s += " · 303 tune up";
         kStatus(s);
     }
     void kaksTick() {
-        // en marcha: con el Play del reloj, o si llegan reloj y notas (la Freon se reinició con el Oxi ya sonando y no vio su Play)
-        { const unsigned nh = au.noteHits.load(); const auto t = std::chrono::steady_clock::now(); if (nh != kNoteN_) { kNoteN_ = nh; kNoteAt_ = t; } }
-        const bool playing = au.runPub.load() || (au.clkPub.load() && std::chrono::steady_clock::now() - kNoteAt_ < std::chrono::seconds(3));
+        // en marcha: con el Play del Oxi (si la Freon no lo vio porque el Oxi ya sonaba, el audio lo da por hecho al llegar reloj y notas)
+        const bool playing = au.runPub.load();
         if (st["kaks.on"] < 0.5f || !playing) {
             if (!kOut_.empty() || kBrkHold_ >= 0 || kPhrase_ != -1) { kBackAll(); kBrkFree(); kStatus("off"); }
-            kPhrase_ = kStep_ = kOctBar_ = kOctBlk_ = kBrkBar_ = -1; kBrkSince_ = -1;
+            kPhrase_ = kStep_ = kBrkBar_ = -1; kBrkSince_ = -1;
             return;
         }
         const double pos = au.posPub.load(); if (pos < 0) return;
@@ -2358,7 +2362,7 @@ struct Control {
         if (!brkOn) { kBrkSince_ = -1; kBrkFree(); }
         // efectos del máster: el gesto de la frase, si no lo estás usando tú
         {
-            static const char* MK[] = {"m.rep", "m.rSize", "m.rPitch", "m.gate", "m.gdiv", "m.gShape", "m.throw", "m.filt", "m.riser", "m.space", "m.iso"};
+            static const char* MK[] = {"m.rep", "m.rSize", "m.rPitch", "m.gate", "m.gdiv", "m.gShape", "m.throw", "m.filt", "m.riser", "m.space"};
             for (const char* k : MK) {
                 const KMove* mv = nullptr;
                 for (const auto& m : kMoves_) if (std::strcmp(m.k, k) == 0 && inP >= m.from && inP < m.to - lead) mv = &m;
@@ -2368,36 +2372,32 @@ struct Control {
                 } else kBack(k);
             }
         }
-        // a cada semicorchea (un poco antes): octavas del Moog, break y voces
+        // a cada semicorchea (un poco antes): escalera de octavas del Moog y el Phatty, break y voces
         const long stepA = static_cast<long>(pos + ahead);
         if (stepA != kStep_) {
             kStep_ = stepA; const int s16 = static_cast<int>(stepA % 16); const double inA = static_cast<double>(stepA % 128);
-            // octavas: por tramos de 4 compases, a semicorcheas o corcheas (patrón nuevo cada 2 compases) o a negras (uno para los 4)
-            if (stepA / 64 != kOctBlk_) {
-                kOctBlk_ = stepA / 64; kOctMode_ = kPick({1.0f, 0.7f, 1.0f}); kOctDown_ = kRand() < 0.3f; kOctQPat_ = 0;
-                if (kRand() < 0.5f) kOctQPat_ = kRand() < 0.7f ? 0xAAAAu : 0x5555u;   // una negra sí y otra no
-                else for (int i = 0; i < 16; ++i) if (kRand() < 0.35f + 0.25f * amt) kOctQPat_ |= 1u << i;
-            }
-            if (stepA / 32 != kOctBar_) {
-                kOctBar_ = stepA / 32; kOctPat_ = kOct8Pat_ = 0; const float d = 0.15f + 0.2f * amt;
-                for (int i = 0; i < 16; ++i) { if (kRand() < (i % 4 ? d : d * 0.4f)) kOctPat_ |= 1u << i; if (kRand() < d + 0.1f) kOct8Pat_ |= 1u << i; }
-            }
-            bool up = kOctMode_ == 0 ? (kOctPat_ >> s16) & 1u : kOctMode_ == 1 ? (kOct8Pat_ >> ((stepA / 2) % 16)) & 1u : (kOctQPat_ >> ((stepA / 4) % 16)) & 1u;
-            if (kOctMode_ == 0 && inA >= 112 && kInt_ > 0.6f && kRand() < 0.25f) up = true;   // relleno en el último compás
+            // escalón de la escalera: fr = 0..1 a lo largo del tramo; los escalones caen en tiempos (n + 1 o 2n + 1 partes iguales)
+            const double o0 = 128.0 - kOctLen_; const bool inOct = kOct_ && inA >= o0;
+            { const int now = inOct ? static_cast<int>((inA - o0) / kOctLen_ * 8.0) : -1; if (now != kOctLog_) { kOctLog_ = now; if (now == 0) kLog(kOctMode_ == 0 ? "octave climb" : "octaves up and down"); } }
+            const auto stage = [&](int n) {
+                if (!inOct || n <= 0) return 0;
+                const double fr = (inA - o0) / kOctLen_;
+                if (kOctMode_ == 0) return std::min(n, static_cast<int>(fr * (n + 1)));
+                const int k = static_cast<int>(fr * (2 * n + 1)); return n - std::abs(k - n);
+            };
             for (int t = 2; t <= 4; ++t) {
                 const std::string T = "t" + std::to_string(t) + ".";
                 const int e = static_cast<int>(st[T + "eng"]);
                 if (e == E_MOOG) {   // Moog: octava general (-2..2)
                     const std::string k = T + kEng[E_MOOG].key + ".0"; const float base = st[k];
                     if (!kOct_) { kBack(k); continue; }
-                    const float alt = kOctDown_ ? (base <= -2 ? base + 1 : base - 1) : (base >= 2 ? base - 1 : base + 1);
-                    kSend(k, up ? alt : base);
+                    const int up = stage(static_cast<int>(2.0f - base));
+                    if (up > 0) kSend(k, base + static_cast<float>(up)); else kBack(k);
                 } else if (e == E_PHATTY) {   // Phatty: los dos osciladores a la vez (0..3 = 16'..2'), sin perder el intervalo entre ellos
                     const std::string k1 = T + kEng[E_PHATTY].key + ".0", k2 = T + kEng[E_PHATTY].key + ".3"; const float b1 = st[k1], b2 = st[k2];
                     if (!kOct_) { kBack(k1); kBack(k2); continue; }
-                    const float lo = std::min(b1, b2), hi = std::max(b1, b2);
-                    const float d = kOctDown_ ? (lo >= 1 ? -1.0f : 1.0f) : (hi <= 2 ? 1.0f : -1.0f);
-                    kSend(k1, up ? b1 + d : b1); kSend(k2, up ? b2 + d : b2);
+                    const int up = stage(static_cast<int>(3.0f - std::max(b1, b2)));
+                    if (up > 0) { kSend(k1, b1 + static_cast<float>(up)); kSend(k2, b2 + static_cast<float>(up)); } else { kBack(k1); kBack(k2); }
                 }
             }
             // break (si suena desde hace un compás y no estás tú con sus botones): cada compás, cortes cambiados y a veces un botón al final
@@ -2803,7 +2803,7 @@ struct Control {
     void masterAllOff() {
         if (learn_ >= 0) learnStop();
         comboOff();
-        for (const char* k : {"m.filt", "m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.comb", "m.sweep", "m.chorus", "m.width", "m.lofi", "m.spFrz", "m.thFrz", "m.lpf", "m.hpf", "m.iso"}) if (st[k] != 0) set(k, 0, -1);
+        for (const char* k : {"m.filt", "m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.comb", "m.sweep", "m.chorus", "m.width", "m.lofi", "m.spFrz", "m.thFrz", "m.lpf", "m.hpf"}) if (st[k] != 0) set(k, 0, -1);
         topNote("Master effects", "all off");
     }
     void topNote(const std::string& a, const std::string& b) { srv.broadcast("note " + a + "|" + b); }
@@ -3277,7 +3277,7 @@ struct Control {
             }
             return;
         }
-        if (ch == mixCh() && cc == 109) { if (val >= 64) comboOff(); if (val >= 64) for (const char* k : {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt", "m.comb", "m.sweep", "m.spFrz", "m.chorus", "m.width", "m.thFrz", "m.lofi", "m.iso"}) if (st[k] != 0) set(k, 0, kMidiSrc); return; }   // todo el máster a cero
+        if (ch == mixCh() && cc == 109) { if (val >= 64) comboOff(); if (val >= 64) for (const char* k : {"m.rep", "m.gate", "m.riser", "m.space", "m.throw", "m.tape", "m.filt", "m.comb", "m.sweep", "m.spFrz", "m.chorus", "m.width", "m.thFrz", "m.lofi"}) if (st[k] != 0) set(k, 0, kMidiSrc); return; }   // todo el máster a cero
         if (ch == chOf("brk.ch") && cc >= 102 && cc < 110) { brkHold(cc - 102, val >= 64); return; }   // holds: mientras se pulsa
         if (ch == chOf("samp.ch") && cc == 111) { if (val >= 64) { const bool on = au.recState.load() == 0; if (on) { au.cmds.push({K_REC, 0, static_cast<int16_t>(st["rec.src"]), 0, 1}); srv.broadcast("rec 1"); } else au.cmds.push({K_REC, 0, 0, 0, 0}); } return; }
         knobIn(m, addrCC(ch, cc));
