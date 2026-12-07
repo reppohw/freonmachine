@@ -1,7 +1,8 @@
 # Freon Machine · mejoras pendientes
 
 ## Kaks automático (7-12-2026): para tocar Jorge solo
-- [x] Fase 1: botón **Kaks** arriba en la web (y cuánto toca, con la barrita). Con el reloj en marcha y a tempo: un efecto del máster al cerrar algunas frases de 8 compases (repeat, gater, throw o filtro; cada 16 compases riser y, rara vez, tape stop), filtro y reso de T1-T3 en movimiento lento alrededor de tu ajuste, release por frases (Moog, Phatty, Juno) y octavas rítmicas en el Moog. No cambia el estado: al apagarlo o parar el reloj todo vuelve como lo dejaste. Si tocas un mando que mueve él, lo suelta 10 s; un efecto del máster que ya estés usando no lo toca. Probado en el Mac (con ASan); falta oírlo.
+- [x] Fase 1: botón **Kaks** arriba en la web (y cuánto toca, con la barrita). Con el reloj en marcha y a tempo: un efecto del máster al cerrar algunas frases de 8 compases (repeat, gater, throw o filtro; cada 16 compases riser), filtro y reso de T1-T3 en movimiento lento alrededor de tu ajuste, release por frases (Moog, Phatty, Juno) y octavas rítmicas en el Moog. No cambia el estado: al apagarlo o parar el reloj todo vuelve como lo dejaste. Si tocas un mando que mueve él, lo suelta 10 s; un efecto del máster que ya estés usando no lo toca. Probado en el Mac (con ASan); falta oírlo.
+- [x] Ajustes de Jorge (7-12): los subidones (riser y filtro) duran 2 o 4 compases; octavas del Moog también a negras durante 4 compases; fuera el tape stop y el filtro del máster ya no cierra del todo (cortaban el audio).
 - [ ] Botón en una controladora (por decidir; libres: botones 4-8 de arriba de la XL 3).
 - [ ] Fase 2: samples de Fuga de Freón en momentos sin batería; jugar los breaks (cortes y saltos); crescendo continuo de Tune en la 303 para los finales.
 - [ ] Ajustarlo de oído en un ensayo (cada cuánto, cuánto mueve). Lo que hace Kaks automático no queda en el `live.freon` (sí en el audio grabado).

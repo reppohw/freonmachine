@@ -2185,12 +2185,13 @@ struct Control {
     }
     static bool ends_with(const std::string& s, const char* e) { const size_t n = std::strlen(e); return s.size() >= n && s.compare(s.size() - n, n, e) == 0; }
     // --- Kaks automático: hace lo que Kaks toca en directo, a tempo y solo con el reloj en marcha: un efecto del máster al cerrar
-    // algunas frases (repeat, gater, throw, filtro, y cada 16 compases riser o, rara vez, tape stop), filtro y reso de T1-T3 en
-    // movimiento lento alrededor de tu ajuste, release por frases y octavas rítmicas en el Moog. No cambia el estado: manda los
+    // algunas frases (repeat, gater, throw o filtro, y cada 16 compases riser; los subidones duran 2 o 4 compases), filtro y reso
+    // de T1-T3 en movimiento lento alrededor de tu ajuste, release por frases y octavas en el Moog (a semicorcheas o a negras).
+    // Sin tape stop y con el filtro del máster sin cerrar del todo: cortaban el audio (Jorge, 7-12-2026). No cambia el estado: manda los
     // valores al audio y, al apagarse o pararse el reloj, devuelve lo tuyo. Si tocas un mando que mueve él, lo suelta 10 s.
     // Un efecto del máster que ya estés usando no lo toca.
     std::map<std::string, float> kOut_; std::map<std::string, std::chrono::steady_clock::time_point> kHand_;
-    std::mt19937 kRng_{20261207u}; long kPhrase_ = -1, kStep_ = -1, kOctBar_ = -1; int kFx_ = -1; bool kOct_ = false; unsigned kOctPat_ = 0;
+    std::mt19937 kRng_{20261207u}; long kPhrase_ = -1, kStep_ = -1, kOctBar_ = -1, kOctBlk_ = -1; int kFx_ = -1, kFxLen_ = 32; bool kOct_ = false, kOctQ_ = false; unsigned kOctPat_ = 0, kOctQPat_ = 0;
     float kPh_[3][2] = {}, kLen_[3] = {4, 4, 4}, kRel_[3] = {}, kRelS_[3] = {}; std::chrono::steady_clock::time_point kLast_{};
     float kRand() { return std::uniform_real_distribution<float>(0.0f, 1.0f)(kRng_); }
     static float kNorm(const PSpec& p, float v) { return p.log ? std::log(std::max(v, p.min) / p.min) / std::log(p.max / p.min) : (v - p.min) / (p.max - p.min); }
@@ -2218,17 +2219,17 @@ struct Control {
         const float amt = std::clamp(st["kaks.amt"], 0.0f, 1.0f);
         const long phrase = static_cast<long>(pos / 128.0), step = static_cast<long>(pos); const double inP = pos - static_cast<double>(phrase) * 128.0;   // frase = 8 compases
         if (phrase != kPhrase_) {   // frase nueva: lo del final de la anterior vuelve a su sitio y se decide la siguiente
-            for (const char* m : {"m.rep", "m.rSize", "m.gate", "m.gdiv", "m.throw", "m.filt", "m.riser", "m.tape"}) kBack(m);
+            for (const char* m : {"m.rep", "m.rSize", "m.gate", "m.gdiv", "m.throw", "m.filt", "m.riser"}) kBack(m);
             kPhrase_ = phrase; kFx_ = -1;
             if (kRand() < 0.3f + 0.5f * amt) {
                 const float r = kRand();
-                if (phrase % 2 == 1 && r < 0.3f) kFx_ = 4;                         // cada 16 compases: riser
-                else if (phrase % 4 == 3 && r < 0.3f + 0.08f * amt) kFx_ = 5;     // cada 32, rara vez: tape stop
+                if (phrase % 2 == 1 && r < 0.4f) kFx_ = 4;                         // cada 16 compases: riser
                 else kFx_ = std::min(3, static_cast<int>(kRand() * 4.0f));          // repeat, gater, throw o filtro
+                kFxLen_ = kRand() < 0.5f ? 64 : 32;                                 // los subidones (filtro y riser): 4 o 2 compases
             }
             kOct_ = kRand() < 0.25f + 0.4f * amt;
             static const float L[4] = {2, 4, 4, 8};
-            srv.broadcast("kaksst " + std::to_string(phrase) + " " + std::to_string(kFx_) + " " + (kOct_ ? "1" : "0"));   // qué va a hacer en esta frase (efecto al final: -1 ninguno, 0 repeat, 1 gater, 2 throw, 3 filtro, 4 riser, 5 tape stop)
+            srv.broadcast("kaksst " + std::to_string(phrase) + " " + std::to_string(kFx_) + " " + (kOct_ ? "1" : "0"));   // qué va a hacer en esta frase (efecto al final: -1 ninguno, 0 repeat, 1 gater, 2 throw, 3 filtro, 4 riser)
             for (int t = 0; t < 3; ++t) { kLen_[t] = L[std::min(3, static_cast<int>(kRand() * 4.0f))]; kPh_[t][0] = kRand() * 6.2832f; kPh_[t][1] = kRand() * 6.2832f; kRel_[t] = (kRand() * 2.0f - 1.0f) * 0.2f * amt; }
         }
         // efecto del máster al cerrar la frase (si no lo estás usando tú)
@@ -2237,21 +2238,27 @@ struct Control {
             case 0: if (inP >= 124 && libre("m.rep")) { kSend("m.rSize", 4); kSend("m.rep", 1); } break;                 // último tiempo: repeat a semicorcheas
             case 1: if (inP >= 120 && libre("m.gate")) { kSend("m.gdiv", 2); kSend("m.gate", 0.85f); } break;           // dos últimos tiempos: gater
             case 2: if (inP >= 126 && libre("m.throw")) kSend("m.throw", 1); break;                                      // la última corchea, al delay
-            case 3: if (inP >= 96 && libre("m.filt")) kSend("m.filt", -0.75f * static_cast<float>((inP - 96.0) / 32.0)); break;   // dos compases cerrando el paso bajo
-            case 4: if (inP >= 96 && libre("m.riser")) kSend("m.riser", static_cast<float>((inP - 96.0) / 32.0)); break;          // dos compases de riser
-            case 5: if (inP >= 124 && libre("m.tape")) kSend("m.tape", 1); break;                                        // último tiempo: tape stop
+            case 3: if (inP >= 128 - kFxLen_ && libre("m.filt")) kSend("m.filt", -0.5f * static_cast<float>((inP - (128 - kFxLen_)) / kFxLen_)); break;   // paso bajo cerrándose (hasta ~500 Hz)
+            case 4: if (inP >= 128 - kFxLen_ && libre("m.riser")) kSend("m.riser", static_cast<float>((inP - (128 - kFxLen_)) / kFxLen_)); break;          // riser
             default: break;
         }
-        // octavas rítmicas en el Moog: un patrón de semicorcheas nuevo cada 2 compases, solo en algunas frases
+        // octavas en el Moog, solo en algunas frases: por tramos de 4 compases, o a negras (un patrón para los 4 compases) o a
+        // semicorcheas (un patrón nuevo cada 2 compases)
         if (step != kStep_) {
             kStep_ = step; const int s16 = static_cast<int>(step % 16);
+            if (step / 64 != kOctBlk_) {
+                kOctBlk_ = step / 64; kOctQ_ = kRand() < 0.5f; kOctQPat_ = 0;
+                if (kRand() < 0.5f) kOctQPat_ = 0xAAAAu;   // una negra sí y otra no
+                else for (int i = 0; i < 16; ++i) if (kRand() < 0.35f + 0.25f * amt) kOctQPat_ |= 1u << i;
+            }
             if (step / 32 != kOctBar_) { kOctBar_ = step / 32; kOctPat_ = 0; const float d = 0.15f + 0.2f * amt; for (int i = 0; i < 16; ++i) if (kRand() < (i % 4 ? d : d * 0.4f)) kOctPat_ |= 1u << i; }
+            const bool up = kOctQ_ ? (kOctQPat_ >> ((step / 4) % 16)) & 1u : (kOctPat_ >> s16) & 1u;
             for (int t = 2; t <= 4; ++t) {
                 const std::string T = "t" + std::to_string(t) + ".";
                 if (static_cast<int>(st[T + "eng"]) != E_MOOG) continue;
                 const std::string k = T + kEng[E_MOOG].key + ".0"; const float base = st[k];
                 if (!kOct_) { kBack(k); continue; }
-                kSend(k, (kOctPat_ >> s16) & 1u ? (base >= 2 ? base - 1 : base + 1) : base);
+                kSend(k, up ? (base >= 2 ? base - 1 : base + 1) : base);
             }
         }
         // filtro, reso y release de T1-T3, cada 30 ms
