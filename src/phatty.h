@@ -32,18 +32,24 @@ struct PhattyParams {
 
 // escalera de Huovilainen (como en moog.h) con salida en la etapa que toque: 1 a 4 polos. La realimentación sale siempre de
 // la cuarta etapa, como en el Phatty (por eso la resonancia suena igual con cualquier número de polos)
+// Medido en el Slim Phatty de Jorge (8-12-2026): su filtro no satura con el nivel normal (el espectro no cambia con el nivel de los
+// osciladores), la resonancia se come el grave como un ladder sin compensar (−3,4 dB con poca, −15,8 dB a tope) y la autooscilación
+// suena unos 3 dB por debajo de la sierra. Por eso la señal entra baja a la escalera (kIn), la realimentación tiene su propio techo
+// (kFb, que fija el nivel de la autooscilación) y no se compensa la pérdida de grave. kRes0: un poco de resonancia aun con el mando a 0
+// (el codo del real es algo más marcado que el de un ladder ideal)
 struct PhattyLadder {
-    float sr = 96000.0f, st[4] = {}, stT[3] = {}, d[6] = {}, tune = 0.0f, resQ = 0.0f;
+    static constexpr float kIn = 0.1f, kFb = 0.308f, kRes0 = 0.25f;
+    float sr = 96000.0f, st[4] = {}, stT[3] = {}, d[6] = {}, tune = 0.0f, resQ = 0.0f, fbC = 1.0f;
     static constexpr float kTh = 1.22070313f;
     static float th(float x) { x = std::clamp(x, -3.0f, 3.0f); return x * (27.0f + x * x) / (27.0f + 9.0f * x * x); }
     void reset() { for (float& v : st) v = 0; for (float& v : stT) v = 0; for (float& v : d) v = 0; }
     void set(float fc, float res) {
         const float f = std::clamp(fc, 10.0f, 0.45f * sr) / sr, f2 = f * f, f3 = f2 * f;
         tune = (1.0f - std::exp(-2.0f * kPi * f * (1.8730f * f3 + 0.4955f * f2 - 0.6490f * f + 0.9988f))) / kTh;
-        resQ = 4.0f * res * (-3.9364f * f2 + 1.8409f * f + 0.9968f);
+        resQ = (4.0f * res + kRes0) * (-3.9364f * f2 + 1.8409f * f + 0.9968f);
     }
     float process(float x, int poles) {
-        float in = x - resQ * d[5];
+        float in = x - resQ * fbC * th(d[5] / fbC);
         d[0] = st[0] = d[0] + tune * (th(in * kTh) - stT[0]);
         for (int k = 1; k < 4; ++k) { in = st[k - 1]; stT[k - 1] = th(in * kTh); st[k] = d[k] + tune * (stT[k - 1] - (k != 3 ? stT[k] : th(d[k] * kTh))); d[k] = st[k]; }
         d[5] = (st[3] + d[4]) * 0.5f; d[4] = st[3];
@@ -76,7 +82,8 @@ public:
         const float o1 = kOct[std::clamp(p.oct1, 0, 3)], o2 = kOct[std::clamp(p.oct2, 0, 3)] + p.freq2;
         const float vs = velGain(vel_, p.vel), lfoInc = p.lfoRate / sr_;
         const float depth = std::clamp(p.modAmt * p.modWheel, 0.0f, 1.0f);   // la rueda recorre de 0 al Mod Amount
-        const float kt = p.kbd;
+        const float kt = p.kbd, ktS = 0.817f * kt + 0.162f * kt * kt;
+        const float egOct = (p.egAmt < 0.0f ? -6.99f : 6.99f) * std::max(0.0f, std::fabs(p.egAmt) - 0.063f);
         for (int i = 0; i < n; ++i) {
             semi_ += (target_ - semi_) * gl;
             // LFO y fuente de modulación (−1…1)
@@ -101,16 +108,17 @@ public:
             const float note1 = semi_ + o1 + pm, note2 = semi_ + o2 + pm + om;
             if (note1 != n1K_) { n1K_ = note1; f1K_ = mtof(note1); } if (note2 != n2K_) { n2K_ = note2; f2K_ = mtof(note2); }
             const float dt1 = f1K_ / srOs_, dt2 = f2K_ / srOs_;
-            // filtro: corte × seguimiento de teclado × envolvente (bipolar, ±5 octavas) × modulación (±4 octavas)
+            // filtro: corte × seguimiento de teclado × envolvente × modulación (±4 octavas). Medido en el Slim Phatty de Jorge (8-12-2026):
+            // el teclado gira alrededor de la nota 50 (Re 3) y a tope sigue 0,98 octavas por octava (a la mitad, 0,45); el EG Amount
+            // tiene un hueco de ±4 pasos en el centro y luego mueve 0,11 octavas por paso del mando: a tope, ±6,5 octavas
             const float cut = sCut_.process(p.cutoff), res = sRes_.process(p.reso), ol = sOl_.process(p.overload), vol = sVol_.process(p.volume);
-            const float oct = (note1 - 60.0f) / 12.0f * kt + p.egAmt * 5.0f * fe * (0.6f + 0.4f * vs) + (p.modDst == 1 ? m * 4.0f : 0.0f);
+            const float oct = (note1 - 50.0f) / 12.0f * ktS + egOct * fe * (0.6f + 0.4f * vs) + (p.modDst == 1 ? m * 4.0f : 0.0f);
             const bool dv = p.ladder == 1; if (dv != dvK_) { dvK_ = dv; lad_.reset(); dvl_.reset(); cutK_ = -1; }   // al cambiar de modelo, sin restos del otro
             if (oct != octK_ || cut != cutK_ || res != resK_) { octK_ = oct; cutK_ = cut; resK_ = res; if (dv) dvl_.set(cut * std::exp2(oct), res * 1.08f); else lad_.set(cut * std::exp2(oct), res * 1.08f); }
-            // Overload como en el circuito del Phatty (análisis de atosynth, 2024-2025): ganancia antes del filtro de ×1 a ×3 con un recorte
-            // algo distinto en cada mitad de la onda, y más ganancia después del filtro que satura la salida (esa suciedad el filtro ya no
-            // la quita). Antes era ×1..×10 antes del filtro y con el nivel compensado: a partir del 25 % ya no cambiaba nada (Jorge, 7-12-2026).
-            // Nivel igualado: el GRINDMYBASS (Overload 0,54) suena 0,6 dB más que antes; con Overload a 0 el sonido es idéntico al de antes
-            const float olG = 1.0f + 2.0f * ol, olA = 0.3f * ol, olP = 1.0f + 1.5f * ol, olW = std::min(1.0f, ol / 0.15f), olM = (1.0f - 0.35f * ol) / std::sqrt(olP);
+            // Overload medido en el Slim Phatty de Jorge (8-12-2026): actúa después del filtro (con el corte a la mitad, la sierra
+            // filtrada se sigue volviendo cuadrada) y es una curva fija según la señal que entra (igual con el osc a la mitad o entero):
+            // ganancia en el centro de ×1 a ×32 y techo suave; la sierra se va volviendo casi cuadrada y sube hasta 8 dB
+            const float olS = 1.0f + 30.926247f * std::pow(ol, 2.238989f), olC = 0.969923f + 0.282562f * ol + 2.690599f * std::exp(-ol / 0.12f), olW = std::min(1.0f, ol / 0.05f);
             const float w1 = std::clamp(p.wave1 + wm, 0.0f, 1.0f), w2 = std::clamp(p.wave2 + wm, 0.0f, 1.0f);
             float os[2];
             for (float& o : os) {
@@ -119,9 +127,12 @@ public:
                 if (p.sync && wrap) ph2_ = ph1_ * (dt2 / dt1);   // sync duro: el osc 2 vuelve a empezar con el 1
                 const float a = wave(w1, ph1_, dt1), b = wave(w2, ph2_, dt2); o2last_ = b;
                 const float mix = (p.lvl1 * a + p.lvl2 * b) * 0.5f;
-                const float v = mix * olG, x = (v >= 0.0f ? softClip(v) : softClip(v / (1.0f - olA)) * (1.0f - olA)) * 1.4f;   // Overload: antes del filtro
-                o = (dv ? dvl_.process(x, p.poles) * (1.0f + 0.7f * dvl_.resQ) : lad_.process(x, p.poles) * (1.0f + 0.7f * lad_.resQ)) * 0.8f;
-                if (ol > 0.0f) o += (softClip(o * olP) * olM - o) * olW;   // Overload: después del filtro
+                if (dv) o = dvl_.process(softClip(mix) * 1.4f, p.poles) * (1.0f + 0.7f * dvl_.resQ) * 0.8f;
+                else {   // un ruido mínimo (−190 dB) para que la autooscilación arranque con los osciladores a 0, como en el real
+                    rng_ = rng_ * 1664525u + 1013904223u; lad_.fbC = PhattyLadder::kFb * PhattyLadder::kIn;
+                    o = lad_.process((mix + static_cast<float>(static_cast<int32_t>(rng_)) * 2.3e-15f) * PhattyLadder::kIn, p.poles) * (1.12f * (1.0f + PhattyLadder::kRes0) / PhattyLadder::kIn);
+                }
+                if (ol > 0.0f) { const float w = kOlU * o * olS / olC, y = olC * w / std::pow(1.0f + std::pow(std::fabs(w), kOlN), 1.0f / kOlN) / kOlU; o += (y - o) * olW; }
             }
             float y = dec_.process(os[0], os[1]) * ae * vol * vol * vs;
             const float hp = y - hpX_ + 0.9995f * hpY_; hpX_ = y; hpY_ = hp;
@@ -130,20 +141,45 @@ public:
     }
 
 private:
-    // forma continua: triángulo → sierra → cuadrada → pulso estrecho (el ancho baja del 50 % al 8 %). En el Slim Phatty la sierra cae
-    // hacia 0,38 del mando y la cuadrada hacia 0,69 (así salen en sus presets; comparado con el aparato de Jorge, 6-12-2026)
-    static constexpr float kSaw = 0.38f, kSq = 0.69f;
+    // Formas medidas en el Slim Phatty de Jorge (8-12-2026, mando de 0 a 127):
+    //  · 0-44: el triángulo (redondeado: triángulo + 0,9 de seno) se funde con la sierra (tabla kTri)
+    //  · 44-89,5: la rampa de la sierra se encoge y al final de cada ciclo crece un pulso cada vez más ancho, hasta la cuadrada
+    //    (tablas kRamp y kPulse; ancho del pulso del 0 al 50 %). La cuadrada queda 3,6 dB por encima de la sierra, como el real
+    //  · 89,5-127: pulso que se estrecha del 50 % al 9 %, y baja de nivel como el real (−3,7 dB respecto a la sierra al final)
+    static constexpr float kOlU = 1.33f, kOlN = 1.424627f;   // escala: una sierra entera = la del Phatty medido; dureza del codo
+    static float tab(const float* t, float c) { const float k = std::clamp(c / 4.0f, 0.0f, 11.999f); const int i = static_cast<int>(k); return t[i] + (t[i + 1] - t[i]) * (k - static_cast<float>(i)); }
+    static float fsin(float ph) {   // seno de 2π·ph, plegado a ±π/2 y serie de 7.º grado (error < 2e-4)
+        float y = 6.28318531f * (ph - std::floor(ph + 0.5f));
+        if (y > 1.57079633f) y = 3.14159265f - y; else if (y < -1.57079633f) y = -3.14159265f - y;
+        const float y2 = y * y; return y * (1.0f - y2 * (0.16666667f - y2 * (0.00833333f - y2 * 0.00019841f)));
+    }
     static float wave(float w, float ph, float dt) {
-        if (w < kSaw) { const float x = w / kSaw; return (4.0f * std::fabs(ph - 0.5f) - 1.0f) * (1.0f - x) + blepSaw(ph, dt) * x; }
-        // la cuadrada va en fase con la sierra (alta en la segunda mitad), como en un VCO que la saca de la rampa con un comparador.
-        // Al revés, al mezclarlas se anulaban parte de los armónicos impares y sonaba hueco
-        if (w < kSq) { const float x = (w - kSaw) / (kSq - kSaw); return blepSaw(ph, dt) * (1.0f - x) - blepPulse(ph, dt, 0.5f) * x; }
-        return -blepPulse(ph, dt, 0.5f - (w - kSq) / (1.0f - kSq) * 0.42f);
+        static const float kTri[13] = {0.99f, 0.94f, 0.80f, 0.67f, 0.53f, 0.41f, 0.29f, 0.22f, 0.17f, 0.14f, 0.13f, 0.14f, 0.0f};   // CC 0, 4 … 48
+        static const float kRamp[13] = {1.0f, 0.99f, 0.958f, 0.787f, 0.672f, 0.559f, 0.449f, 0.317f, 0.267f, 0.222f, 0.141f, 0.096f, 0.09f};   // CC 44, 48 … 92
+        static const float kPulse[13] = {0.0f, 0.436f, 0.574f, 0.945f, 1.103f, 1.274f, 1.419f, 1.580f, 1.645f, 1.686f, 1.750f, 1.760f, 1.76f};
+        const float c = w * 127.0f;
+        const float saw = blepSaw(ph, dt);
+        if (c <= 44.0f) {
+            const float q = ph - 0.25f + (ph < 0.25f ? 1.0f : 0.0f);   // el pico del triángulo cae a 3/4 de la rampa, como en el real
+            const float tri = 1.0f - 4.0f * std::fabs(q - 0.5f) , tr = 0.463f * (tri + 0.9f * fsin(q - 0.25f));
+            const float t = tab(kTri, c); return tr * t + saw * (1.0f - t);
+        }
+        if (c < 89.5f) {
+            const float k = c - 44.0f, pw = 0.5f * k / 45.5f, r = tab(kRamp, k), u = tab(kPulse, k);
+            const float tt = c < 48.0f ? tab(kTri, c) : 0.0f;
+            const float pul = 0.5f * (1.0f - blepPulse(ph, dt, 1.0f - pw)) - pw;   // 1 en el último tramo del ciclo, sin continua
+            float o = r * saw + u * pul;
+            if (tt > 0.0f) { const float q = ph - 0.25f + (ph < 0.25f ? 1.0f : 0.0f); o = o * (1.0f - tt) + tt * 0.463f * ((1.0f - 4.0f * std::fabs(q - 0.5f)) + 0.9f * fsin(q - 0.25f)); }
+            return o;
+        }
+        const float pw = std::max(0.09f, 0.5f - (c - 89.5f) * 0.01093f), g = 0.88f * (0.72f + 0.56f * pw);
+        const float rr = c < 96.0f ? 0.09f * (96.0f - c) / 6.5f : 0.0f;
+        return g * (-blepPulse(ph, dt, 1.0f - pw) - (2.0f * pw - 1.0f)) + rr * saw;
     }
     void push(int note) { remove(note); if (held_ < 16) stack_[held_++] = note; }
     void remove(int note) { int j = 0; for (int i = 0; i < held_; ++i) if (stack_[i] != note) stack_[j++] = stack_[i]; held_ = j; }
     float sr_ = 48000.0f, srOs_ = 96000.0f, ph1_ = 0, ph2_ = 0.37f, lfo_ = 0, shVal_ = 0, o2last_ = 0;
-    float semi_ = 36.0f, target_ = 36.0f, vel_ = 0.8f, n1K_ = -1e9f, n2K_ = -1e9f, f1K_ = 0, f2K_ = 0, octK_ = -1e9f, cutK_ = -1, resK_ = -1;
+    uint32_t rng_ = 1; float semi_ = 36.0f, target_ = 36.0f, vel_ = 0.8f, n1K_ = -1e9f, n2K_ = -1e9f, f1K_ = 0, f2K_ = 0, octK_ = -1e9f, cutK_ = -1, resK_ = -1;
     float hpX_ = 0, hpY_ = 0, feS_ = 0, aeS_ = 0, envK_ = 0.03f; bool played_ = false; int stack_[16] = {}, held_ = 0;
     PhattyLadder lad_; DVLadder dvl_; bool dvK_ = false; Decim2 dec_; Env fenv_, aenv_; Noise noise_; Smoother sCut_, sRes_, sVol_, sOl_;
 };

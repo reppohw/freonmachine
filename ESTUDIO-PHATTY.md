@@ -47,3 +47,23 @@ Para cada mando:
 5. Lo demás.
 
 Los tres primeros pueden ir en una sesión de una hora.
+
+## Resultados (8-12-2026, rama `phatty-clon`, pendiente del oído de Jorge)
+
+Medido con su Slim Phatty por USB (canal 9) y su salida en la entrada 2. Lo que ya calca la Freon:
+
+| Mando | Real | En la Freon |
+|---|---|---|
+| Cutoff | 30 Hz (mando 20), 408 Hz (64), 14,4 kHz (127); curva medida con la autooscilación | Presets convertidos con esa curva (adiós al «×4») |
+| Filtro | No satura con el nivel normal; caída con 1-4 polos | Igual a 1-2 dB hasta 1 kHz |
+| Resonance | Se come el grave: −3,4 dB (16) … −15,8 dB (127); autooscila 3 dB por debajo de la sierra | Igual (antes perdía solo −2,5 dB) |
+| KB Amount | Gira alrededor de la nota 50; 0,98 oct/oct a tope, 0,45 a la mitad | Menos de un semitono de error |
+| EG Amount | Hueco de ±4 pasos en el centro, luego 0,11 octavas por paso (±6,5 oct a tope) | ±5 % (antes ±5 oct lineal) |
+| Decay (amp y filtro), Release del filtro | Tiempos medidos de 0 a 127 (Decay a tope: unos 13 s a −40 dB) | ±10 %; los tiempos llegan ahora a 20 s |
+| Overload | Después del filtro, curva fija según la señal: hasta +8 dB, la sierra se hace casi cuadrada | ±1 dB y ±1-2 dB por armónico |
+| Formas de onda | Triángulo redondeado → sierra → pulso que crece → cuadrada (+3,6 dB) → pulso estrecho (9 %) | Tablas medidas; error medio de 4,7 a 1,8 dB |
+| Volume | Curva medida | Sin cambios |
+
+Sin medir todavía: los **Attack** y el **Release del amplificador**. A mitad de la sesión 3 el Phatty dejó de cerrar el amplificador al soltar las notas (se quedaba sonando como un dron) y esas tomas no valen.
+
+Descubierto: **Velocity (CC 110) no cambia el volumen**. Mueve la envolvente del filtro: en el centro (61) no hace nada; por encima, más velocidad abre más el filtro; por debajo, lo cierra. En la Freon, Velocity sigue bajando el volumen con poca velocidad: cambiarlo es decisión de Jorge.
