@@ -13,11 +13,11 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
-          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils mingw-w64-x86_64-python
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils mingw-w64-ucrt-x86_64-python
       - name: Compilar
         run: ./build.sh 2>&1 | grep -v "third_party/" ; test -f bin/freon-machine.exe
       - name: Interfaces y puertos MIDI
@@ -26,7 +26,7 @@ jobs:
         run: ./bin/freon-machine.exe --render prueba.wav && test -s prueba.wav
       - name: Sala entre dos Freon
         run: FREON_LOG=1 python deploy/prueba-sala.py bin/freon-machine.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: freon-machine-windows
           path: bin/freon-machine.exe
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Dependencias
         run: sudo apt-get update -q && sudo apt-get install -y -q g++ libasound2-dev
       - name: Compilar

@@ -27,6 +27,8 @@
 - [x] Probar Mac ↔ Pi con sonido (3-12-2026: funciona en los dos sentidos).
 - [ ] Fase 2: reloj compartido y notas a tiempo (compensar el retardo de internet).
 - [ ] Fase 3: entre casas con Tailscale. Hecho el paquete para Kaks (`deploy/paquete-mac.sh` → DMG, macOS 10.15+). Falta: Tailscale en la Pi (Jorge, con sudo), compartirla con Kaks (su Mac necesita macOS 12+ para Tailscale) y la prueba real.
+- [x] **Freon para Windows** (8-12-2026), para Kaks (PC de sobremesa con RME Fireface UC): `./build.sh windows` desde el Mac (`brew install mingw-w64`) y `deploy/paquete-windows.sh` → «Freon Machine Windows.zip» (Windows 10 1903+ / 11, 64 bits). Sonido por WASAPI (el de Windows, vale con cualquier tarjeta) y MIDI por WinMM. Lo que cambia entre sistemas está en `src/plataforma.h`; en Mac y Pi el render sale idéntico. Comprobado en GitHub Actions (Windows real): compila, hace el render y dos Freon se conectan en sala. `deploy/prueba-sala.py` hace esa prueba en cualquier sistema.
+- [ ] Windows: probar en el PC de Kaks el audio con la Fireface y sus controladoras, y la sala con la Pi o el Mac. Si el retardo de WASAPI se nota al tocar notas, añadir ASIO (necesita el SDK de Steinberg).
 - [ ] Fase 4: roles (quién controla qué).
 - [ ] La voz de Jorge por la red (es audio: necesita su propio canal).
 
