@@ -70,4 +70,6 @@ Medido con su Slim Phatty por USB (canal 9) y su salida en la entrada 2. Lo que 
 
 **Presets enteros (8 tocados en su aparato):** convertidos del SysEx salían de 0,4 a 2,8 octavas más cerrados que los suyos; el corte de cada uno se ajustó a su Phatty. Error por bandas (entre su Phatty y la Freon, con el mismo nivel): SLIM NOT SLIM 1,5 dB (antes 4,6), RIPSAW 1,1 (1,9), UNRULY 1,7 (10,2), LITTLE LEAD 4,6 (4,3), GRINDMYBASS 1,3 (2,8), DEEP AND DARK 7,4 (10,7), ANALOG DRUM 3,6 (5,7), ELECTRO SITAR 2,9 (4,4). Archivos A/B en `comparacion-phatty/8 presets (8-12)/`.
 
+**Presets 00-07 como en el Phatty de Jorge (8-12-2026):** la Freon trae ahora los mismos 8 que su aparato, en su orden y con su número: 00 SLIM NOT SLIM, 01 RIPSAW BASS, 02 UNRULY LEAD, 03 LITTLE LEAD, 04 GRINDMYBASS, 05 DEEP AND DARK, 06 ANALOG DRUM y 07 MINOR SLIDER (sustituye a ELECTRO SITAR). MINOR SLIDER se sacó del SysEx de fábrica (preset 8) y su corte se ajustó a su grabación: error 1,4 dB (sin ajustar, 16,4).
+
 Descubierto: **Velocity (CC 110) no cambia el volumen**. Mueve la envolvente del filtro: en el centro (61) no hace nada; por encima, más velocidad abre más el filtro; por debajo, lo cierra. En la Freon, Velocity sigue bajando el volumen con poca velocidad: cambiarlo es decisión de Jorge.
