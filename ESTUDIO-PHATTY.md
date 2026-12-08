@@ -64,6 +64,10 @@ Medido con su Slim Phatty por USB (canal 9) y su salida en la entrada 2. Lo que 
 | Formas de onda | Triángulo redondeado → sierra → pulso que crece → cuadrada (+3,6 dB) → pulso estrecho (9 %) | Tablas medidas; error medio de 4,7 a 1,8 dB |
 | Volume | Curva medida | Sin cambios |
 
-Sin medir todavía: los **Attack** y el **Release del amplificador**. A mitad de la sesión 3 el Phatty dejó de cerrar el amplificador al soltar las notas (se quedaba sonando como un dron) y esas tomas no valen.
+| Attack (amp y filtro), Release del amp | Medidos de 0 a 127 (Attack a tope: 5,5 s del amp, 7,4 s del filtro) | ±10-20 %; los Attack llegan ahora a 20 s |
+
+**Ojo, fallo del Slim Phatty:** si le llega el Release de la envolvente del filtro a 0 (CC 26 = 0), deja de cerrar el amplificador al soltar las notas (suena como un dron) hasta que se apaga. Ni el cambio de preset lo arregla. Las medidas usan 1.
+
+**Presets enteros (8 tocados en su aparato):** convertidos del SysEx salían de 0,4 a 2,8 octavas más cerrados que los suyos; el corte de cada uno se ajustó a su Phatty. Error por bandas (entre su Phatty y la Freon, con el mismo nivel): SLIM NOT SLIM 1,5 dB (antes 4,6), RIPSAW 1,1 (1,9), UNRULY 1,7 (10,2), LITTLE LEAD 4,6 (4,3), GRINDMYBASS 1,3 (2,8), DEEP AND DARK 7,4 (10,7), ANALOG DRUM 3,6 (5,7), ELECTRO SITAR 2,9 (4,4). Archivos A/B en `comparacion-phatty/8 presets (8-12)/`.
 
 Descubierto: **Velocity (CC 110) no cambia el volumen**. Mueve la envolvente del filtro: en el centro (61) no hace nada; por encima, más velocidad abre más el filtro; por debajo, lo cierra. En la Freon, Velocity sigue bajando el volumen con poca velocidad: cambiarlo es decisión de Jorge.
