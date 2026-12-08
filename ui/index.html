@@ -1514,11 +1514,11 @@ $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button
 // Home: vuelve a tu punto de partida (la memoria «Home»). Dos toques, para no hacerlo sin querer
 $("#learnKey").replaceWith(Object.assign(keyBtn("MIDI Learn", "", () => { if (LEARN.on) { sendRaw("learn off"); topMsg("MIDI Learn", "off"); } else { sendRaw("learn on"); topMsg("MIDI Learn", "click a knob or button, then move a control"); } }), { id: "learnKey", title: "Assign your controller’s knobs: click a knob or button on screen, then move a control. Esc to leave" }));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && LEARN.on) sendRaw("learn off"); });
-// Kaks automático: toca efectos del máster, filtro y reso de T1-T3, release y octavas del Moog mientras corre el reloj
+// Kaks automático: toca efectos del máster, filtro y reso de T1-T3, y release mientras corre el reloj
 { drawScope = "@top"; const amt = el("input", { type: "range", min: 0, max: 1, step: 0.05, "aria-label": "How much Kaks plays", title: "How much: a little ↔ wild", style: "width:70px;vertical-align:middle" });
   amt.value = ST["kaks.amt"] ?? 0.5; amt.addEventListener("input", () => send("kaks.amt", Number(amt.value))); regDraw("kaks.amt", () => { amt.value = ST["kaks.amt"]; });
-  const b = toggleKey("kaks.on", "Kaks", (v) => topMsg("Kaks", v ? "on: master effects, synth filters, release, Moog octaves, 303 tune, Fuga de Freón voices when the drums rest, and the break while it plays. Touch a knob and he lets it go" : "off: everything back as you left it"));
-  b.title = "Automatic Kaks, in time while the clock runs: master effects at phrase ends, synth filter, reso and release, Moog octaves, 303 tune rises, sampler voices (One shot pads) when no drums play, break cuts and buttons. He never changes your settings: turning him off puts everything back";
+  const b = toggleKey("kaks.on", "Kaks", (v) => topMsg("Kaks", v ? "on: master effects, synth filters, release, 303 tune, Fuga de Freón voices when the drums rest, and the break while it plays. Touch a knob and he lets it go" : "off: everything back as you left it"));
+  b.title = "Automatic Kaks, in time while the clock runs: master effects at phrase ends, synth filter, reso and release, 303 tune rises, sampler voices (One shot pads) when no drums play, break cuts and buttons. He never changes your settings: turning him off puts everything back";
   const kst = el("span", { id: "kaksSt", class: "hint", style: "font-size:11px;margin-left:6px" });
   $("#kaksKey").replaceWith(Object.assign(el("span", { class: "kaksbox" }, b, amt, kst), { id: "kaksKey" })); drawScope = ""; }
 $("#homeKey").replaceWith(Object.assign(confirmKey("↺ Start point", "Go back?", () => { sendRaw("home"); topMsg("Start point", "loading…"); }), { id: "homeKey", title: "Back to your start point (the memory «Home»). Without a screen: on the LPD8, CC bank, hold pads 1 and 8 for 2 s" }));

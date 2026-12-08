@@ -2194,7 +2194,6 @@ struct Control {
     //    nada. Todo se suelta justo antes del 1 para caer limpio. Sin tape stop, gater nunca seco y riser y filtros sin cerrar del
     //    todo: cortaban el audio (Jorge, 7-12-2026);
     //  - T1-T3: filtro y reso (onda lenta, LFO a tempo, subida o quieto; abre hasta ~1 octava y cierra como mucho ~0,4) y release;
-    //  - Moog y Phatty: octavas a semicorcheas, corcheas o negras, hacia arriba o hacia abajo;
     //  - 303: subidas de Tune en la última frase de algunos arcos (y en el final del show de la nevera);
     //  - voces de Fuga de Freón (pads del sampler en One shot) cuando no suenan batería ni break;
     //  - break, si está sonando: cortes cambiados y Repeat, Reverse, Half, Gate o Random al final de algunos compases.
@@ -2206,9 +2205,9 @@ struct Control {
     std::chrono::steady_clock::time_point kLast_{}, kJorgeM_{}, kJorgeB_{};
     std::mt19937 kRng_{20261207u};
     std::vector<KMove> kMoves_;
-    long kPhrase_ = -1, kStep_ = -1, kVoiceNext_ = 0, kBrkBar_ = -1; double kOctLen_ = 64; int kOctLog_ = -1, kOctCool_ = 0, kOctH_ = 1; unsigned kOctPat_ = 0;
-    int kArc_ = 0, kOctMode_ = 0, kVoiceLast_ = -1, kBrkHold_ = -1, kBrkHoldI_ = -1, kBrkHoldFrom_ = 99, kTuneMode_ = 0;
-    bool kOct_ = false, kTune_ = false, kIn_ = false;
+    long kPhrase_ = -1, kStep_ = -1, kVoiceNext_ = 0, kBrkBar_ = -1;
+    int kArc_ = 0, kVoiceLast_ = -1, kBrkHold_ = -1, kBrkHoldI_ = -1, kBrkHoldFrom_ = 99, kTuneMode_ = 0;
+    bool kTune_ = false, kIn_ = false;
     unsigned kBrkPat_ = 0, kDrumN_ = 0;
     int kBrkSl_[16] = {};
     float kInt_ = 0.5f, kTuneTop_ = 12, kTuneLen_ = 64;
@@ -2326,20 +2325,9 @@ struct Control {
             kRelSty_[t] = kPick({0.6f, 1.0f, 0.4f + 0.4f * I, 0.5f});   // tu release, otro fijo, largo y corto por compases, de corto a largo
             kRel_[t] = kRelSty_[t] == 1 ? (kRand() * 2.0f - 1.0f) * 0.8f * amt : 0.4f + 0.4f * amt;   // en octavas (alargar hasta ×1,7; acortar, poco)
         }
-        // octavas (Jorge, 7-12): de vez en cuando, una ráfaga rítmica de 2 o 4 compases al final de la frase (saltos de octava a
-        // semicorcheas y corcheas; la altura sube compás a compás o se queda en 1-2 octavas) y luego al menos 2 frases sin
-        kOct_ = kOctCool_ <= 0 && kRand() < 0.15f + 0.2f * amt + 0.15f * I;
-        if (kOctCool_ > 0) --kOctCool_;
-        if (kOct_) {
-            kOctCool_ = 2 + static_cast<int>(kRand() * 2.0f); kOctLen_ = kRand() < 0.5f + 0.3f * I ? 64 : 32; kOctMode_ = kPick({1.0f, 0.8f}); kOctH_ = kRand() < 0.6f ? 1 : 2;
-            kOctPat_ = 0; const float d = 0.3f + 0.25f * amt;
-            for (int i = 0; i < 16; ++i) if (kRand() < (i % 2 ? d * 0.6f : d + 0.15f)) kOctPat_ |= 1u << i;
-            if (!kOctPat_) kOctPat_ = 0x4444u;
-        }
         kTune_ = fin ? kRand() < 0.8f : phrase % 4 == 3 && kRand() < 0.2f + 0.35f * amt;
         if (kTune_) { kTuneLen_ = kRand() < 0.5f ? 64.0f : 128.0f; static const float T[5] = {7, 12, 12, 19, 24}; kTuneTop_ = T[kPick({1, 1, 1, 0.5f, 0.5f})]; kTuneMode_ = kPick({1.0f, 0.6f, 0.6f}); }
         std::string s = "end: " + fx;
-        if (kOct_) s += kOctMode_ == 0 ? " · octave climb" : " · octaves";
         if (kTune_) s += " · 303 tune up";
         kStatus(s);
     }
@@ -2378,34 +2366,10 @@ struct Control {
                 } else kBack(k);
             }
         }
-        // a cada semicorchea (un poco antes): escalera de octavas del Moog y el Phatty, break y voces
+        // a cada semicorchea (un poco antes): break y voces (las octavas del Moog y el Phatty se quitaron el 8-12-2026)
         const long stepA = static_cast<long>(pos + ahead);
         if (stepA != kStep_) {
-            kStep_ = stepA; const int s16 = static_cast<int>(stepA % 16); const double inA = static_cast<double>(stepA % 128);
-            // escalón de la escalera: fr = 0..1 a lo largo del tramo; los escalones caen en tiempos (n + 1 o 2n + 1 partes iguales)
-            const double o0 = 128.0 - kOctLen_; const bool inOct = kOct_ && inA >= o0;
-            { const int now = inOct ? 1 : 0; if (now != kOctLog_) { kOctLog_ = now; if (now) kLog(kOctMode_ == 0 ? "octave climb" : "octaves"); } }
-            // en los pasos del patrón, el salto: en la escalera, 1 octava el primer compás, 2 el segundo... (hasta lo que dé el motor)
-            const auto stage = [&](int n) {
-                if (!inOct || n <= 0 || !((kOctPat_ >> s16) & 1u)) return 0;
-                const int bar = static_cast<int>((inA - o0) / 16.0);
-                return std::min(n, kOctMode_ == 0 ? 1 + bar : kOctH_);
-            };
-            for (int t = 2; t <= 4; ++t) {
-                const std::string T = "t" + std::to_string(t) + ".";
-                const int e = static_cast<int>(st[T + "eng"]);
-                if (e == E_MOOG) {   // Moog: octava general (-2..2)
-                    const std::string k = T + kEng[E_MOOG].key + ".0"; const float base = st[k];
-                    if (!kOct_) { kBack(k); continue; }
-                    const int up = stage(static_cast<int>(2.0f - base));
-                    if (up > 0) kSend(k, base + static_cast<float>(up)); else kBack(k);
-                } else if (e == E_PHATTY) {   // Phatty: los dos osciladores a la vez (0..3 = 16'..2'), sin perder el intervalo entre ellos
-                    const std::string k1 = T + kEng[E_PHATTY].key + ".0", k2 = T + kEng[E_PHATTY].key + ".3"; const float b1 = st[k1], b2 = st[k2];
-                    if (!kOct_) { kBack(k1); kBack(k2); continue; }
-                    const int up = stage(static_cast<int>(3.0f - std::max(b1, b2)));
-                    if (up > 0) { kSend(k1, b1 + static_cast<float>(up)); kSend(k2, b2 + static_cast<float>(up)); } else { kBack(k1); kBack(k2); }
-                }
-            }
+            kStep_ = stepA; const int s16 = static_cast<int>(stepA % 16);
             // break (si suena desde hace un compás y no estás tú con sus botones): cada compás, cortes cambiados y a veces un botón al final
             const bool jorgeB = now - kJorgeB_ < std::chrono::seconds(20);
             if (brkOn && !jorgeB && pos - kBrkSince_ >= 16) {
