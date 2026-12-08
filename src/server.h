@@ -1,13 +1,7 @@
 // server.h — servidor HTTP + WebSocket mínimo (sin dependencias) para la pantalla de Freon Machine.
 // Sirve los archivos de la carpeta ui/ y habla por WebSocket con mensajes de texto.
 #pragma once
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "plataforma.h"
 
 #include <algorithm>
 #include <chrono>
@@ -66,37 +60,38 @@ public:
     std::string recRoot;   // /rec/TOMA/ARCHIVO se sirve desde aquí, por trozos (las tomas pueden ocupar GB)
 
     bool listenOn(const std::string& host, int port) {
-        lfd_ = ::socket(AF_INET, SOCK_STREAM, 0);
+        lfd_ = plat::openSocket(AF_INET, SOCK_STREAM, 0);
         if (lfd_ < 0) return false;
-        int one = 1; setsockopt(lfd_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+        plat::reuseAddr(lfd_);
         sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(static_cast<uint16_t>(port));
         a.sin_addr.s_addr = host == "0.0.0.0" ? INADDR_ANY : inet_addr(host.c_str());
-        if (bind(lfd_, reinterpret_cast<sockaddr*>(&a), sizeof a) < 0 || listen(lfd_, 8) < 0) { ::close(lfd_); lfd_ = -1; return false; }
+        if (bind(lfd_, reinterpret_cast<sockaddr*>(&a), sizeof a) < 0 || listen(lfd_, 8) < 0) { plat::closeSocket(lfd_); lfd_ = -1; return false; }
         return true;
     }
     // Atiende la red durante como mucho «ms» milisegundos. Nunca se bloquea escribiendo:
     // cada cliente tiene su cola de salida y, si deja de leer (un móvil dormido), se le desconecta.
     static constexpr size_t kMaxIn = 64 * 1024, kMaxHeader = 16 * 1024, kMaxOut = 512 * 1024;
     void poll(int ms) {
-        std::vector<pollfd> p; p.push_back({lfd_, POLLIN, 0});
-        for (auto& c : cl_) p.push_back({c.fd, static_cast<short>(POLLIN | (c.out.size() > c.outOff || c.fileLeft ? POLLOUT : 0)), 0});
-        if (::poll(p.data(), static_cast<nfds_t>(p.size()), ms) <= 0) return;
+        using Fd = decltype(pollfd::fd);
+        std::vector<pollfd> p; p.push_back({static_cast<Fd>(lfd_), POLLIN, 0});
+        for (auto& c : cl_) p.push_back({static_cast<Fd>(c.fd), static_cast<short>(POLLIN | (c.out.size() > c.outOff || c.fileLeft ? POLLOUT : 0)), 0});
+        if (plat::pollFds(p.data(), p.size(), ms) <= 0) return;
         if (p[0].revents & POLLIN) {
-            const int fd = accept(lfd_, nullptr, nullptr);
+            const int fd = plat::acceptSocket(lfd_);
             if (fd >= 0) {
 #ifdef SO_NOSIGPIPE
                 int one = 1; setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
-                fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
-                if (cl_.size() >= 16) ::close(fd); else cl_.push_back({fd, false, {}, ++ids_, {}, 0, false, Clock::now(), Clock::now()});
+                plat::nonBlocking(fd);
+                if (cl_.size() >= 16) plat::closeSocket(fd); else cl_.push_back({fd, false, {}, ++ids_, {}, 0, false, Clock::now(), Clock::now()});
             }
         }
         for (size_t i = 1; i < p.size(); ++i) {
-            Client* c = find(p[i].fd); if (!c) continue;
+            Client* c = find(static_cast<int>(p[i].fd)); if (!c) continue;
             if (p[i].revents & POLLOUT) flush(*c);
             if (c->fd < 0 || !(p[i].revents & (POLLIN | POLLHUP | POLLERR))) continue;
-            char buf[8192]; const ssize_t n = ::recv(c->fd, buf, sizeof buf, 0);
-            if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) { drop(c->fd); continue; }
+            char buf[8192]; const long n = plat::recvSome(c->fd, buf, sizeof buf);
+            if (n == 0 || (n < 0 && !plat::wouldBlock())) { drop(c->fd); continue; }
             if (n < 0) continue;
             c->last = Clock::now();
             c->in.append(buf, static_cast<size_t>(n));
@@ -126,7 +121,7 @@ private:
     struct Client { int fd; bool ws; std::string in; int id; std::string out; size_t outOff; bool closeAfter; Clock::time_point last, pinged;
                     std::shared_ptr<std::ifstream> file = {}; uint64_t fileLeft = 0; };
     Client* find(int fd) { for (auto& c : cl_) if (c.fd == fd && fd >= 0) return &c; return nullptr; }
-    void drop(int fd) { for (auto& c : cl_) if (c.fd == fd && fd >= 0) { ::close(c.fd); c.fd = -1; } }
+    void drop(int fd) { for (auto& c : cl_) if (c.fd == fd && fd >= 0) { plat::closeSocket(c.fd); c.fd = -1; } }
     void flush(Client& c) {
         for (;;) {
         // descarga en curso: se rellena la cola de 256 KB en 256 KB, solo cuando se ha vaciado
@@ -138,12 +133,8 @@ private:
         }
         const size_t before = c.outOff;
         while (c.fd >= 0 && c.outOff < c.out.size()) {
-#ifdef MSG_NOSIGNAL
-            const ssize_t n = ::send(c.fd, c.out.data() + c.outOff, c.out.size() - c.outOff, MSG_NOSIGNAL);
-#else
-            const ssize_t n = ::send(c.fd, c.out.data() + c.outOff, c.out.size() - c.outOff, 0);
-#endif
-            if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+            const long n = plat::sendSome(c.fd, c.out.data() + c.outOff, c.out.size() - c.outOff);
+            if (n < 0 && plat::wouldBlock()) break;
             if (n <= 0) { drop(c.fd); return; }
             c.outOff += static_cast<size_t>(n);
         }

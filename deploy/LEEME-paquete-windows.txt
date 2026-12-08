@@ -1,0 +1,68 @@
+FREON MACHINE PARA WINDOWS · para ensayar en red
+================================================
+
+Con esto tu PC toca junto a la Freon de Jorge. Lo que mueve cada uno suena en las dos máquinas,
+y cada ordenador genera su propio sonido con toda la calidad (por la red no viaja audio).
+
+Necesitas Windows 10 (actualizado, versión 1903 o posterior) o Windows 11, de 64 bits.
+
+
+1. INSTALAR
+-----------
+Descomprime el zip donde quieras (por ejemplo, en Documentos). Sale la carpeta «Freon Machine».
+No hace falta instalar nada más.
+
+
+2. ABRIRLA
+----------
+Doble clic en «Freon-Machine.bat», dentro de esa carpeta.
+
+No está firmada por Microsoft, así que la primera vez Windows puede avisar con una ventana azul
+(«Windows protegió su PC»): pulsa «Más información» › «Ejecutar de todas formas».
+
+Se abre una ventana negra (es el motor: déjala abierta) y, a los pocos segundos, la pantalla
+de la Freon en el navegador (http://127.0.0.1:8080).
+  - Si cierras el navegador: vuelve a hacer doble clic en «Freon-Machine.bat» y se abre otra vez la pantalla.
+  - Para apagar la Freon: cierra la ventana negra. Guarda antes lo que tengas.
+
+Tus cosas (estado, memorias, ajustes) se guardan en %APPDATA%\Freon Machine. Al poner una versión
+nueva, solo cambian el programa y la pantalla; lo tuyo no se toca.
+
+
+3. SONIDO Y CONTROLADORAS
+-------------------------
+- La primera vez suena por la salida de sonido de Windows. Para usar tu tarjeta (la RME, por ejemplo):
+  Settings › System › Audio output, y elígela. La Freon usa el sonido normal de Windows (WASAPI),
+  que funciona con cualquier tarjeta.
+- Pon la tarjeta a 48 kHz (en Windows: Configuración › Sonido › tu tarjeta › Formato, o en el
+  panel de RME), igual que la Freon. Si no coinciden, puede no sonar o sonar mal.
+- Tus controladoras MIDI se reconocen solas al enchufarlas.
+  En Windows, un puerto MIDI solo lo puede usar un programa a la vez: cierra Ableton u otros
+  programas que tengan abierta la controladora antes de abrir la Freon.
+- Para asignarte knobs: botón «MIDI Learn» arriba, toca un knob de la pantalla y mueve el de tu controladora.
+
+
+4. CONECTARTE CON JORGE (entre casas)
+-------------------------------------
+Usamos Tailscale, que hace que los dos ordenadores se vean como si estuvieran en la misma casa.
+Es gratis y no hay que tocar el router.
+
+  a) Instala Tailscale desde https://tailscale.com/download (Windows) y crea tu cuenta.
+  b) Jorge te comparte su Freon desde Tailscale: te llega un enlace o un correo, acéptalo.
+  c) En Tailscale verás la máquina de Jorge con una dirección tipo 100.x.y.z.
+
+  En la pantalla de la Freon: Settings › Online session
+     Your name ............ tu nombre
+     Session code ......... el que os digáis (el mismo que Jorge)
+     Host address ......... la dirección 100.x.y.z de Jorge
+  y pulsa «Join». Arriba de esa tarjeta pone «Connected with Jorge» cuando ya estáis.
+
+Para hablaros: Discord o Jitsi con cascos (para que no se oiga el eco).
+
+
+SI ALGO NO VA
+-------------
+- «Can't join: the session codes don't match»: el código no es igual en los dos. Corrígelo y pulsa Join.
+- Se queda en «Looking for the host…»: Jorge aún no ha pulsado Host, o Tailscale no está conectado.
+- Si pulsas «Host» en tu PC, Windows pregunta si deja a la Freon usar la red: di que sí (redes privadas).
+- Lo que hace la Freon sale en la ventana negra. Si algo falla, hazle una foto y mándasela a Jorge.

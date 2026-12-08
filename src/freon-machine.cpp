@@ -34,7 +34,10 @@
 #include <thread>
 #include <vector>
 #include <filesystem>
+#include "plataforma.h"
+#if !defined(_WIN32)
 #include <unistd.h>
+#endif
 #if defined(__linux__)
 #include <sys/mman.h>
 #endif
@@ -1490,8 +1493,8 @@ struct Control {
         const std::string tmp = file + ".tmp", js = stateJson();
         FILE* f = std::fopen(tmp.c_str(), "wb");
         bool ok = f && std::fwrite(js.data(), 1, js.size(), f) == js.size();
-        if (f) { ok = std::fflush(f) == 0 && ok; ok = ::fsync(fileno(f)) == 0 && ok; ok = std::fclose(f) == 0 && ok; }
-        if (ok) { std::rename(file.c_str(), (file + ".bak").c_str()); ok = std::rename(tmp.c_str(), file.c_str()) == 0; }
+        if (f) { ok = std::fflush(f) == 0 && ok; ok = plat::fsync(fileno(f)) == 0 && ok; ok = std::fclose(f) == 0 && ok; }
+        if (ok) { plat::rename(file.c_str(), (file + ".bak").c_str()); ok = plat::rename(tmp.c_str(), file.c_str()) == 0; }
         if (!ok && !saveErr) std::printf("Aviso: no se pudo guardar el estado en %s\n", file.c_str());
         if (ok != !saveErr) { saveErr = !ok; srv.broadcast(std::string("saveerr ") + (saveErr ? "1" : "0")); }
         if (!ok) { dirty = true; dirtyAt = std::chrono::steady_clock::now() + std::chrono::seconds(5); }
@@ -1522,8 +1525,8 @@ struct Control {
         std::error_code ec; std::filesystem::create_directories(memDir(), ec);
         const std::string f = memDir() + "/" + n + ".json", tmp = f + ".tmp", js = stateJson();
         FILE* o = std::fopen(tmp.c_str(), "wb"); bool ok = o && std::fwrite(js.data(), 1, js.size(), o) == js.size();
-        if (o) { ok = std::fflush(o) == 0 && ok; ok = ::fsync(fileno(o)) == 0 && ok; ok = std::fclose(o) == 0 && ok; }
-        if (ok) ok = std::rename(tmp.c_str(), f.c_str()) == 0; else std::remove(tmp.c_str());
+        if (o) { ok = std::fflush(o) == 0 && ok; ok = plat::fsync(fileno(o)) == 0 && ok; ok = std::fclose(o) == 0 && ok; }
+        if (ok) ok = plat::rename(tmp.c_str(), f.c_str()) == 0; else std::remove(tmp.c_str());
         std::printf("Memoria %s: %s\n", ok ? "guardada" : "NO guardada", n.c_str()); std::fflush(stdout);
         srv.broadcast("memlist " + memList()); srv.broadcast(std::string("memmsg ") + (ok ? "saved " : "error ") + n);
     }
@@ -1585,7 +1588,7 @@ struct Control {
         const std::string f = useFile(), tmp = f + ".tmp", js = useJson();
         FILE* o = std::fopen(tmp.c_str(), "wb"); bool ok = o && std::fwrite(js.data(), 1, js.size(), o) == js.size();
         if (o) ok = std::fclose(o) == 0 && ok;
-        if (ok) std::rename(tmp.c_str(), f.c_str()); else std::remove(tmp.c_str());
+        if (ok) plat::rename(tmp.c_str(), f.c_str()); else std::remove(tmp.c_str());
     }
     // --- grabación de lives (fase 1: estéreo del máster). Ver GRABACION.md y src/recorder.h
     rec::Recorder trec; std::mutex trecMx_; std::vector<std::string> trecMsgs_; std::string trecLast_; int trecTick_ = 0, evOffWait_ = 0;
@@ -1861,7 +1864,7 @@ struct Control {
             else if (e.t == 't') std::fprintf(o, "%llu t %.6g\n", f, e.v);
             else if (e.t == 'S' || e.t == 's') std::fprintf(o, "%llu %c %s\n", f, e.t, rpStr_[e.str].c_str());
         }
-        const bool ok = std::fflush(o) == 0 && ::fsync(fileno(o)) == 0 && std::fclose(o) == 0; std::error_code ec;
+        const bool ok = std::fflush(o) == 0 && plat::fsync(fileno(o)) == 0 && std::fclose(o) == 0; std::error_code ec;
         if (!ok) { std::filesystem::remove(tmp, ec); srv.broadcast("rpmsg error can't save"); return; }
         std::filesystem::rename(tmp, path, ec);
         rpEv_ = std::move(out); rpVer_ = ver; rpPending_ = false; rpPunch_.clear(); rpUser_.clear();
@@ -2576,7 +2579,7 @@ struct Control {
         const std::string f = learnFile(), tmp = f + ".tmp";
         FILE* o = std::fopen(tmp.c_str(), "wb"); bool ok = o && std::fwrite(js.data(), 1, js.size(), o) == js.size();
         if (o) ok = std::fclose(o) == 0 && ok;
-        if (ok) std::rename(tmp.c_str(), f.c_str()); else std::remove(tmp.c_str());
+        if (ok) plat::rename(tmp.c_str(), f.c_str()); else std::remove(tmp.c_str());
     }
     void learnLoad() {   // [{"ch":1,"cc":20,"t":"m.space","lo":0,"hi":1},…]
         std::ifstream in(learnFile()); std::string js((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -3813,6 +3816,15 @@ struct MidiHub {
 
 std::atomic<bool> gQuit{false};
 void onSignal(int) { gQuit = true; }
+#if defined(_WIN32)
+// Windows: cerrar la ventana, cerrar sesión o apagar el PC. Como Ctrl+C: se pide salir y se espera a que se guarde el estado
+// (Windows deja unos 5 s; al acabar main el programa se cierra solo, también este hilo)
+BOOL WINAPI onConsoleClose(DWORD ev) {
+    gQuit = true;
+    if (ev == CTRL_CLOSE_EVENT || ev == CTRL_LOGOFF_EVENT || ev == CTRL_SHUTDOWN_EVENT) Sleep(4500);
+    return TRUE;
+}
+#endif
 // SIGUSR1: reabrir el audio (lo manda freon-wifi al cambiar de wifi: el USB puede perder datos y la interfaz quedar desalineada, «crusheada»)
 void onReopenSignal(int) { gReopen = true; }
 
@@ -3825,6 +3837,9 @@ std::string exeDir(const char* argv0) {
     char b[4096]; const ssize_t n = ::readlink("/proc/self/exe", b, sizeof b - 1); if (n > 0) { b[n] = 0; p = b; }
 #elif defined(__APPLE__)
     char b[4096]; uint32_t sz = sizeof b; if (_NSGetExecutablePath(b, &sz) == 0) { char r[PATH_MAX]; p = realpath(b, r) ? r : b; }
+#elif defined(_WIN32)
+    wchar_t b[4096]; const DWORD n = GetModuleFileNameW(nullptr, b, 4096); if (n > 0 && n < 4096) p = plat::narrow(std::wstring(b, n));
+    std::replace(p.begin(), p.end(), '\\', '/');
 #endif
     if (p.empty()) p = argv0;
     const auto slash = p.rfind('/'); return slash == std::string::npos ? "." : p.substr(0, slash);
@@ -3849,9 +3864,9 @@ bool sysSave(const std::string& path, const SysCfg& c) {
     // archivo aparte, fsync y renombrado: un corte de luz deja el ajuste anterior o el nuevo, nunca uno a medias
     const std::string tmp = path + ".tmp"; std::string txt; for (auto& [k, v] : c) txt += k + '=' + v + '\n';
     FILE* f = std::fopen(tmp.c_str(), "wb"); if (!f) return false;
-    bool ok = std::fwrite(txt.data(), 1, txt.size(), f) == txt.size(); ok = std::fflush(f) == 0 && ok; ok = ::fsync(fileno(f)) == 0 && ok; ok = std::fclose(f) == 0 && ok;
+    bool ok = std::fwrite(txt.data(), 1, txt.size(), f) == txt.size(); ok = std::fflush(f) == 0 && ok; ok = plat::fsync(fileno(f)) == 0 && ok; ok = std::fclose(f) == 0 && ok;
     if (!ok) { std::remove(tmp.c_str()); return false; }
-    return std::rename(tmp.c_str(), path.c_str()) == 0;
+    return plat::rename(tmp.c_str(), path.c_str()) == 0;
 }
 // Buffer mínimo seguro. En la Pi 3, con 64 y 128 se encadenaron cortes y el USB de la Clarett se quedó bloqueado en el
 // sistema, en un estado que ningún programa puede interrumpir: solo se sale quitando la corriente.
@@ -3922,7 +3937,11 @@ int main(int argc, char** argv) {
 #if defined(__SSE__) || defined(__x86_64__)
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON); _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
 #endif
+#if defined(_WIN32)
+    plat::consoleInit();
+#else
     std::signal(SIGPIPE, SIG_IGN);
+#endif
     if (hasArg(argc, argv, "--list")) { listDevices(); return 0; }
     if (hasArg(argc, argv, "--help") || hasArg(argc, argv, "-h")) {
         std::printf("Uso: freon-machine [--list] [--audio N|nombre] [--entrada N|nombre] [--midi N] [--out N] [--rate N] [--buffer N]\n"
@@ -3952,8 +3971,16 @@ int main(int argc, char** argv) {
     const unsigned rate = static_cast<unsigned>(cfgI("rate", "--rate", 48000));
     unsigned frames = static_cast<unsigned>(std::max(cfgI("buffer", "--buffer", 128), minBuffer()));
     const auto reexec = [&]() {   // reinicio limpio: mismo programa y mismas opciones
-        std::fflush(stdout); for (int fd = 3; fd < 1024; ++fd) ::close(fd);
+        std::fflush(stdout);
+#if defined(_WIN32)
+        // Windows no sustituye el programa en marcha: se abre otro igual (sin heredar sockets ni archivos) y este se cierra
+        std::wstring cmd = GetCommandLineW(); STARTUPINFOW si{}; si.cb = sizeof si; PROCESS_INFORMATION pi{};
+        if (CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); std::_Exit(0); }
+        std::printf("No se pudo reiniciar\n"); std::_Exit(1);
+#else
+        for (int fd = 3; fd < 1024; ++fd) ::close(fd);
         execv(argv[0], argv); std::perror("No se pudo reiniciar"); std::_Exit(1);
+#endif
     };
 #if defined(__linux__)
     if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0) std::printf("Aviso: no se pudo bloquear la memoria (mlockall); puede haber cortes si el sistema pagina.\n");
@@ -4067,7 +4094,15 @@ int main(int argc, char** argv) {
         scarlettDirect(outName);   // ruteo directo en la tarjeta (ver la función)
         return true;
     };
-    std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal); std::signal(SIGUSR1, onReopenSignal);
+    std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
+#if defined(_WIN32)
+    SetConsoleCtrlHandler(onConsoleClose, TRUE);
+#endif
+#if defined(SIGUSR1)
+    std::signal(SIGUSR1, onReopenSignal);
+#else
+    (void)onReopenSignal;
+#endif
     std::string audioNote; const bool rolledBack = std::filesystem::exists(sysBack);
     { std::error_code ec; std::filesystem::remove(sysBack, ec); }
     std::atomic<bool> restart{false};

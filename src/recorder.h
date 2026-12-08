@@ -26,7 +26,7 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include <unistd.h>
+#include "plataforma.h"
 
 namespace rec {
 
@@ -112,7 +112,7 @@ inline bool repairWav(const std::string& f) {
             const uint64_t data = (sz - kData) / align * align;
             put32(h + 4, static_cast<uint32_t>(std::min<uint64_t>(kData - 8 + data, 0xFFFFFFFFu))); put32(h + kData - 4, static_cast<uint32_t>(std::min<uint64_t>(data, 0xFFFFFFFFu)));
             std::fseek(fp, 0, SEEK_SET); fixed = std::fwrite(h, 1, kData, fp) == static_cast<size_t>(kData);
-            std::fflush(fp); if (fixed) { if (::ftruncate(fileno(fp), static_cast<off_t>(kData + data)) != 0) {} }
+            std::fflush(fp); if (fixed) { if (plat::truncateFd(fileno(fp), kData + data) != 0) {} }
         }
     }
     std::fclose(fp); return fixed;
@@ -127,7 +127,7 @@ public:
         stop(); ring_ = ring; quit_ = false;
         for (int q = 0; q < 4; ++q) {
             fp_[q] = std::fopen((takeDir + "/Input " + std::to_string(q + 1) + ".wav").c_str(), "rb");
-            if (fp_[q] && std::fseek(fp_[q], kData + static_cast<long>(fromFrame * 3), SEEK_SET) != 0) { std::fclose(fp_[q]); fp_[q] = nullptr; }
+            if (fp_[q] && plat::seek(fp_[q], kData + fromFrame * 3) != 0) { std::fclose(fp_[q]); fp_[q] = nullptr; }
         }
         fill(); th_ = std::thread([this] { while (!quit_) { fill(); std::this_thread::sleep_for(std::chrono::milliseconds(20)); } });
     }
@@ -349,10 +349,10 @@ private:
         uint8_t h[kData]; wavHeader(h, sr_, s.nch, s.bytes, timeRef_ + s.partStart, t0_, ("Freon Machine live · " + s.name).c_str());
         std::fflush(s.fp); std::fseek(s.fp, 0, SEEK_SET); if (std::fwrite(h, 1, kData, s.fp) != static_cast<size_t>(kData)) {} std::fseek(s.fp, 0, SEEK_END);
     }
-    void closeStream(Stream& s) { if (!s.fp) return; headerNow(s); std::fflush(s.fp); ::fsync(fileno(s.fp)); std::fclose(s.fp); s.fp = nullptr; }
+    void closeStream(Stream& s) { if (!s.fp) return; headerNow(s); std::fflush(s.fp); plat::fsync(fileno(s.fp)); std::fclose(s.fp); s.fp = nullptr; }
 
     void openTake(const std::shared_ptr<TakeInfo>& info) {
-        const std::time_t now = std::time(nullptr); localtime_r(&now, &t0_);
+        const std::time_t now = std::time(nullptr); plat::localTime(&now, &t0_);
         timeRef_ = static_cast<uint64_t>(t0_.tm_hour * 3600 + t0_.tm_min * 60 + t0_.tm_sec) * sr_;   // muestras desde medianoche (BWF)
         info_ = info ? info : std::make_shared<TakeInfo>();
         { std::lock_guard<std::mutex> lk(mx_); take_ = stamp(t0_, "%Y-%m-%d %H-%M-%S") + info_->suffix; }
@@ -390,7 +390,7 @@ private:
     void keepSafe(bool force) {
         const auto now = std::chrono::steady_clock::now();
         if (force || now - hdrAt_ > std::chrono::seconds(2)) { hdrAt_ = now; for (auto& s : streams_) headerNow(s); if (log_) std::fflush(log_); }
-        if (force || now - syncAt_ > std::chrono::seconds(5)) { syncAt_ = now; for (auto& s : streams_) if (s.fp) { std::fflush(s.fp); ::fsync(fileno(s.fp)); } if (log_) ::fsync(fileno(log_)); }
+        if (force || now - syncAt_ > std::chrono::seconds(5)) { syncAt_ = now; for (auto& s : streams_) if (s.fp) { std::fflush(s.fp); plat::fsync(fileno(s.fp)); } if (log_) plat::fsync(fileno(log_)); }
     }
     void closeTake() {
         if (!open_) return;
@@ -400,7 +400,7 @@ private:
         for (auto& s : streams_) {
             // todas las pistas, del mismo largo que el máster (la última vuelta puede haber leído unas muestras de más)
             if (s.fromStems && s.fp && s.part == 1 && s.bytes > mFrames * 3 * static_cast<uint64_t>(s.nch)) {
-                s.bytes = mFrames * 3 * static_cast<uint64_t>(s.nch); std::fflush(s.fp); if (::ftruncate(fileno(s.fp), static_cast<off_t>(kData + s.bytes)) != 0) {}
+                s.bytes = mFrames * 3 * static_cast<uint64_t>(s.nch); std::fflush(s.fp); if (plat::truncateFd(fileno(s.fp), kData + s.bytes) != 0) {}
                 std::fseek(s.fp, 0, SEEK_END);
             }
             closeStream(s);
@@ -408,7 +408,7 @@ private:
                 std::error_code ec; for (int p = 1; p <= s.part; ++p) { Stream t = s; t.part = p; std::filesystem::remove(streamFile(t), ec); } ++removed;
             }
         }
-        if (log_) { std::fflush(log_); ::fsync(fileno(log_)); std::fclose(log_); log_ = nullptr; }
+        if (log_) { std::fflush(log_); plat::fsync(fileno(log_)); std::fclose(log_); log_ = nullptr; }
         recording = false; stemsOn = false;
         const int kept = static_cast<int>(streams_.size()) - 1 - removed;
         note("saved " + take_ + " · " + hms(frames.load()) + (kept > 0 ? " · " + std::to_string(kept) + " tracks" : "") + (gaps.load() ? " · " + std::to_string(gaps.load()) + " gaps" : ""));
@@ -428,7 +428,7 @@ private:
         const size_t start = static_cast<size_t>((lastW_ - have) % cap);
         const size_t first = std::min(have, cap - start);
         std::memcpy(data->data(), &last_[start * 6], first * 6); if (have > first) std::memcpy(data->data() + first * 6, &last_[0], (have - first) * 6);
-        const std::time_t now = std::time(nullptr) - static_cast<std::time_t>(have / sr_); std::tm t{}; localtime_r(&now, &t);
+        const std::time_t now = std::time(nullptr) - static_cast<std::time_t>(have / sr_); std::tm t{}; plat::localTime(&now, &t);
         const int mins = static_cast<int>((have + sr_ * 30) / (60ull * sr_));
         const std::string name = stamp(t, "%Y-%m-%d %H-%M-%S") + " (last " + std::to_string(std::max(1, mins)) + " min)", d = dir_ + "/" + name;
         const uint64_t tref = static_cast<uint64_t>(t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec) * sr_; const uint32_t sr = sr_;
@@ -438,7 +438,7 @@ private:
             if (fp) {
                 uint8_t h[kData]; wavHeader(h, sr, 2, data->size(), tref, t, "Freon Machine live · last minutes");
                 ok = std::fwrite(h, 1, kData, fp) == static_cast<size_t>(kData) && std::fwrite(data->data(), 1, data->size(), fp) == data->size();
-                ok = std::fflush(fp) == 0 && ok; ::fsync(fileno(fp)); ok = std::fclose(fp) == 0 && ok;
+                ok = std::fflush(fp) == 0 && ok; plat::fsync(fileno(fp)); ok = std::fclose(fp) == 0 && ok;
             }
             savingLast = false; note(ok ? "saved " + name : "error saving " + name);
         }).detach();

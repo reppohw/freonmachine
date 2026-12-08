@@ -9,14 +9,7 @@
 //   el resto (set, sset, state, bpm)   lo atiende el hilo de control (Control::salaIn)
 // Todo el trabajo de red va en su propio hilo: el hilo de control y el de MIDI solo dejan mensajes en colas.
 #pragma once
-#include <arpa/inet.h>
-#include <fcntl.h>
-#include <netdb.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "plataforma.h"
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -69,37 +62,37 @@ private:
     mutable std::mutex stMx_; std::string st_ = "off", peerName_; std::atomic<float> rtt_{0}; std::atomic<unsigned> gen_{0};
 
     static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-    static void closeFd(int& fd) { if (fd >= 0) { ::close(fd); fd = -1; } }
+    static void closeFd(int& fd) { if (fd >= 0) { plat::closeSocket(fd); fd = -1; } }
     void setStatus(const std::string& s, const std::string& peer) {
         { std::lock_guard<std::mutex> lk(stMx_); if (st_ == s && peerName_ == peer) return; st_ = s; peerName_ = peer; }
         gen_.fetch_add(1);
     }
     static void tune(int fd) {
-        int one = 1; setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+        plat::noDelay(fd);
 #ifdef SO_NOSIGPIPE
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+        int one = 1; setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
-        fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+        plat::nonBlocking(fd);
     }
     bool listenOn() {
-        lis_ = ::socket(AF_INET, SOCK_STREAM, 0); if (lis_ < 0) return false;
-        int one = 1; setsockopt(lis_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+        lis_ = plat::openSocket(AF_INET, SOCK_STREAM, 0); if (lis_ < 0) return false;
+        plat::reuseAddr(lis_);
         sockaddr_in a{}; a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(INADDR_ANY); a.sin_port = htons(static_cast<uint16_t>(port_));
         if (::bind(lis_, reinterpret_cast<sockaddr*>(&a), sizeof a) < 0 || ::listen(lis_, 2) < 0) { closeFd(lis_); return false; }
-        fcntl(lis_, F_SETFL, fcntl(lis_, F_GETFL, 0) | O_NONBLOCK);
+        plat::nonBlocking(lis_);
         return true;
     }
     bool dial() {
-        addrinfo hints{}, *res = nullptr; hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
+        plat::netInit(); addrinfo hints{}, *res = nullptr; hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
         if (getaddrinfo(host_.c_str(), std::to_string(port_).c_str(), &hints, &res) != 0 || !res) return false;
-        const int fd = ::socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+        const int fd = plat::openSocket(res->ai_family, res->ai_socktype, res->ai_protocol);
         if (fd < 0) { freeaddrinfo(res); return false; }
-        fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
-        int r = ::connect(fd, res->ai_addr, res->ai_addrlen); freeaddrinfo(res);
-        if (r < 0 && errno != EINPROGRESS) { ::close(fd); return false; }
-        pollfd p{fd, POLLOUT, 0};
-        if (r < 0 && (::poll(&p, 1, 3000) <= 0 || !(p.revents & POLLOUT))) { ::close(fd); return false; }
-        int err = 0; socklen_t el = sizeof err; getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &el); if (err) { ::close(fd); return false; }
+        plat::nonBlocking(fd);
+        int r = ::connect(fd, res->ai_addr, static_cast<int>(res->ai_addrlen)); freeaddrinfo(res);
+        if (r < 0 && !plat::connectPending()) { plat::closeSocket(fd); return false; }
+        pollfd p{static_cast<decltype(pollfd::fd)>(fd), POLLOUT, 0};
+        if (r < 0 && (plat::pollFds(&p, 1, 3000) <= 0 || !(p.revents & POLLOUT))) { plat::closeSocket(fd); return false; }
+        if (plat::sockError(fd)) { plat::closeSocket(fd); return false; }
         peer_ = fd; tune(peer_); return true;
     }
     void dropPeer(const char* why) {
@@ -136,13 +129,9 @@ private:
     }
     void flush() {
         while (!wbuf_.empty() && peer_ >= 0) {
-#ifdef MSG_NOSIGNAL
-            const ssize_t n = ::send(peer_, wbuf_.data(), wbuf_.size(), MSG_NOSIGNAL);
-#else
-            const ssize_t n = ::send(peer_, wbuf_.data(), wbuf_.size(), 0);
-#endif
+            const long n = plat::sendSome(peer_, wbuf_.data(), wbuf_.size());
             if (n > 0) { wbuf_.erase(0, static_cast<size_t>(n)); continue; }
-            if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+            if (n < 0 && plat::wouldBlock()) break;
             dropPeer("error al enviar"); return;
         }
         if (wbuf_.size() > (8u << 20)) dropPeer("el otro lado no recibe");
@@ -163,12 +152,12 @@ private:
                     if (dial()) { std::printf("Sala: conectando con %s:%d\n", host_.c_str(), port_); raw("hi " + code_ + " " + std::to_string(kVer) + " " + name_); }
                 }
                 if (mode_ == 1) {
-                    const int fd = ::accept(lis_, nullptr, nullptr);
+                    const int fd = plat::acceptSocket(lis_);
                     if (fd >= 0) { peer_ = fd; tune(peer_); raw("hi " + code_ + " " + std::to_string(kVer) + " " + name_); }
                 }
                 if (peer_ < 0) { unsigned char a, b, c; if (takeMidi) while (takeMidi(a, b, c)) {} std::this_thread::sleep_for(std::chrono::milliseconds(20)); continue; }
             } else if (mode_ == 1) {   // ya hay alguien: un segundo que llame se rechaza
-                const int fd = ::accept(lis_, nullptr, nullptr); if (fd >= 0) { const char m[] = "bye busy\n"; (void)!::write(fd, m, sizeof m - 1); ::close(fd); }
+                const int fd = plat::acceptSocket(lis_); if (fd >= 0) { const char m[] = "bye busy\n"; (void)plat::sendSome(fd, m, sizeof m - 1); plat::closeSocket(fd); }
             }
             // MIDI local → al otro lado, en cuanto llega (cada 1 ms como mucho)
             if (takeMidi) {   // sin nadie al otro lado se tira (al conectar no deben llegar notas viejas)
@@ -178,12 +167,12 @@ private:
             { std::vector<std::string> q; { std::lock_guard<std::mutex> lk(outMx_); q.swap(outQ_); } for (auto& s : q) raw(s); }
             if (connected_ && t >= nextPing) { nextPing = t + 1.0; char b[48]; std::snprintf(b, sizeof b, "ping %.6f", t); raw(b); }
             flush(); if (peer_ < 0) continue;
-            pollfd p{peer_, POLLIN, 0};
-            const int r = ::poll(&p, 1, 1);
+            pollfd p{static_cast<decltype(pollfd::fd)>(peer_), POLLIN, 0};
+            const int r = plat::pollFds(&p, 1, 1);
             if (r > 0 && (p.revents & (POLLIN | POLLHUP | POLLERR))) {
-                char buf[16384]; const ssize_t n = ::recv(peer_, buf, sizeof buf, 0);
+                char buf[16384]; const long n = plat::recvSome(peer_, buf, sizeof buf);
                 if (n == 0) { dropPeer("el otro lado se ha ido"); continue; }
-                if (n < 0) { if (errno != EAGAIN && errno != EWOULDBLOCK) dropPeer("error al recibir"); continue; }
+                if (n < 0) { if (!plat::wouldBlock()) dropPeer("error al recibir"); continue; }
                 rbuf_.append(buf, static_cast<size_t>(n));
                 size_t s = 0, e;
                 while ((e = rbuf_.find('\n', s)) != std::string::npos) { std::string line = rbuf_.substr(s, e - s); s = e + 1; if (!line.empty() && line.back() == '\r') line.pop_back(); onLine(line); if (peer_ < 0) break; }

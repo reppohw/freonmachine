@@ -1,0 +1,49 @@
+# Comprobación automática en GitHub: la Freon compila y funciona en Windows y en Linux ARM (como la Pi).
+# En cada una: compilar, render de prueba (sin tarjeta de sonido) y la prueba de la sala (dos Freon conectadas).
+name: compilar
+on:
+  push:
+    paths: ["src/**", "third_party/**", "build.sh", "deploy/prueba-sala.py", "deploy/windows/**", ".github/workflows/**"]
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils mingw-w64-x86_64-python
+      - name: Compilar
+        run: ./build.sh 2>&1 | grep -v "third_party/" ; test -f bin/freon-machine.exe
+      - name: Interfaces y puertos MIDI
+        run: ./bin/freon-machine.exe --list || true
+      - name: Render de prueba
+        run: ./bin/freon-machine.exe --render prueba.wav && test -s prueba.wav
+      - name: Sala entre dos Freon
+        run: FREON_LOG=1 python deploy/prueba-sala.py bin/freon-machine.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freon-machine-windows
+          path: bin/freon-machine.exe
+          retention-days: 14
+  linux-arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: sudo apt-get update -q && sudo apt-get install -y -q g++ libasound2-dev
+      - name: Compilar
+        run: ./build.sh 2>&1 | grep -v "third_party/" ; test -f bin/freon-machine
+      - name: Render de prueba (1 y 4 núcleos, idénticos)
+        run: |
+          ./bin/freon-machine --render a.wav --nucleos 1
+          ./bin/freon-machine --render b.wav --nucleos 4
+          cmp a.wav b.wav
+      - name: Sala entre dos Freon
+        run: FREON_LOG=1 python3 deploy/prueba-sala.py bin/freon-machine
