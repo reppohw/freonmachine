@@ -48,7 +48,7 @@ Instruments, Live, Mixer y Settings, con **todos** los parámetros a la vista.
     - Transpose, Vib rate y Velocity.
     - Algorithm: «Patch» deja el del sonido; 1–32 lo cambia.
   - **Cuándo se aplican:** como al editar un DX7, los cambios valen para las notas nuevas.
-- **T2, T3 y T4:** cada una elige entre 8 motores: Juno, DX7, Moog, 303, Game Boy,
+- **T2, T3 y T4:** cada una elige motor. En pantalla: Juno, DX7, 303, Game Boy y Phatty (el Moog está oculto desde el 8-12-2026: lo sustituye el Phatty). Por dentro siguen Moog,
   Wavetable (6 tablas), Supersaw / string machine y Modal (cuerda, barra, campana y placa
   golpeadas, punteadas o frotadas). Todos con sus parámetros
   por secciones y **8 presets** por motor. Para guardar: pulsa «Guardar» y

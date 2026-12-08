@@ -370,7 +370,7 @@ inline std::string jnum(float v) { char b[32]; std::snprintf(b, sizeof b, "%.6g"
 // Lo que la pantalla ofrece (17-11-2026, Jorge simplifica): sintes Moog, 303, Juno, DX7, chiptune y Phatty; envíos A y B.
 // Wavetable, SuperSaw y Modal siguen en el código (una memoria que los use suena igual), pero no se ofrecen; si en un
 // tiempo no se echan de menos, se borran. Los envíos C y D tampoco: sin señal no gastan nada.
-constexpr bool kEngHidden[E_COUNT] = {false, false, false, false, false, true, true, true, false};
+constexpr bool kEngHidden[E_COUNT] = {false, false, true, false, false, true, true, true, false};   // Moog oculto (8-12-2026): el Phatty lo sustituye
 constexpr int kSendsShown = 2;
 inline std::string specJson() {
     std::string o = "{\"sends\":" + std::to_string(kSendsShown) + ",\"engines\":[";

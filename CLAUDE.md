@@ -50,7 +50,7 @@ Freon Machine tiene que ser **eficiente y muy estable**. Esto pesa más que cual
   - la Launch Control XL 3 (`Control::xl3`, `xlTick`): Freon la pone en modo DAW por su puerto DAW y le manda pantalla, luces y posición de los knobs; nunca ajustes que se guarden en ella (ver CONTROLADORAS.md);
   - `MidiHub` y `main`.
 - `src/params.h`:
-  - especificaciones de los 9 motores (`kEng`), presets de fábrica y capa de 16 knobs (`kLayer`). La pantalla ofrece Juno, DX7, Moog, 303, Game Boy y Phatty; Wavetable, SuperSaw y Modal están ocultos (`kEngHidden`) y los envíos C y D también (`kSendsShown`);
+  - especificaciones de los 9 motores (`kEng`), presets de fábrica y capa de 16 knobs (`kLayer`). La pantalla ofrece Juno, DX7, 303, Game Boy y Phatty; Moog, Wavetable, SuperSaw y Modal están ocultos (`kEngHidden`) y los envíos C y D también (`kSendsShown`);
   - `MeloEngines`, que contiene los motores de una pista;
   - la web se construye a partir de aquí.
 - Motores:

@@ -304,8 +304,8 @@ struct Audio {
         for (auto& b : fxBad) b = false;
         for (auto& a : dact) a = 0;
         for (auto& a : sact) a = 0;
-        mel[1].select(E_JUNO); mel[2].select(E_ACID); mel[3].select(E_MOOG);
-        for (int c = 0; c < NCH; ++c) st[c].baseG = chBaseGain(c, c >= CH_T0 && c < CH_T0 + 3 ? (c == CH_T0 ? E_JUNO : c == CH_T0 + 1 ? E_ACID : E_MOOG) : -1);
+        mel[1].select(E_JUNO); mel[2].select(E_ACID); mel[3].select(E_PHATTY);
+        for (int c = 0; c < NCH; ++c) st[c].baseG = chBaseGain(c, c >= CH_T0 && c < CH_T0 + 3 ? (c == CH_T0 ? E_JUNO : c == CH_T0 + 1 ? E_ACID : E_PHATTY) : -1);
         samp.prepare(sr); brk.prepare(sr); gran.prepare(sr); voz.prepare(sr);
         recL.assign(static_cast<size_t>(sr * 30), 0.0f); recR.assign(static_cast<size_t>(sr * 30), 0.0f);
         if (dring.buf.empty()) dring.init(1u << 21, 2);          // grabación de lives: máster, ~44 s de margen a 48 kHz (16 MB)
@@ -1044,7 +1044,7 @@ struct Control {
     explicit Control(Audio& a) : au(a) { std::fill(lastPre_, lastPre_ + 16, -1); }
 
     void defaults() {
-        const int defEng[NT] = {0, E_JUNO, E_ACID, E_MOOG}, defCh[NT] = {10, 2, 3, 4};
+        const int defEng[NT] = {0, E_JUNO, E_ACID, E_PHATTY}, defCh[NT] = {10, 2, 3, 4};
         for (int t = 0; t < NT; ++t) {
             const std::string T = "t" + std::to_string(t + 1);
             st[T + ".ch"] = static_cast<float>(defCh[t]);
