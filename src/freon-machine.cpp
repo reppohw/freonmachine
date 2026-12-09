@@ -255,6 +255,7 @@ struct Audio {
     float lanes[8][BLK], tmpL[BLK], tmpR[BLK], mono[BLK];
     BusComp gcomp[NGRP]; float gCrushP[NGRP] = {};   // Crush de cada grupo: compresión en paralelo de lo que entra en él
     float busL[NBUS][BLK], busR[NBUS][BLK], sendL[NSEND][BLK], sendR[NSEND][BLK], cueL[BLK], cueR[BLK];
+    float dryL[BLK], dryR[BLK];   // la voz (Jorge, 9-12-2026): entra en el máster después de sus efectos (sin filtro, drive, repeat, gater…), antes del compresor, el volumen y el limitador
     float cueBlend = 0.0f;   // cascos: 0 = el máster (nadie en cue), 1 = la pre-escucha; fundido corto entre los dos
     // reloj
     double pos = 0; long ticks = 0; long sinceTick = 1 << 30; bool running = false, extStop = false; float bpm = 120;   // extStop: el Oxi mandó Stop (y ya no manda reloj)
@@ -564,12 +565,13 @@ struct Audio {
         // --- etapa A de todos (los sidechains leen de aquí)
         for (auto& s : st) s.stageA(k, false);
         for (int b = 0; b < NBUS; ++b) { std::fill(busL[b], busL[b] + k, 0.0f); std::fill(busR[b], busR[b] + k, 0.0f); }
+        std::fill(dryL, dryL + k, 0.0f); std::fill(dryR, dryR + k, 0.0f);
         for (int f = 0; f < NSEND; ++f) { std::fill(sendL[f], sendL[f] + k, 0.0f); std::fill(sendR[f], sendR[f] + k, 0.0f); }
         std::fill(cueL, cueL + k, 0.0f); std::fill(cueR, cueR + k, 0.0f);
         std::fill(mixL, mixL + k, 0.0f); std::fill(mixR, mixR + k, 0.0f);
         float pk[NCH + NGRP + 2] = {};
         const float rk = 1.0f / k;
-        auto stageB = [&](Strip& s, int idx, bool audible, int bus) {
+        auto stageB = [&](Strip& s, int idx, bool audible, int bus) {   // bus -1: el de la voz, que se salta los efectos del máster
             float gl, gr; panGains(s.p[SP_PAN], gl, gr);
             const float lv = audible ? s.p[SP_LVL] : 0.0f;
             if (s.silent) {   // en silencio: nada que hacer, pero las rampas quedan al día
@@ -589,7 +591,8 @@ struct Audio {
             if (idx < NCH && idx != CH_GRAN) { const float fl = s.p[SP_LVL]; for (int i = 0; i < k; ++i) { mixL[i] += s.L[i] * fl; mixR[i] += s.R[i] * fl; } }   // fuente «Mezcla» del granular (sin solos ni mutes)
             // nivel (fader, mute y solo): rampa a lo largo del bloque
             { const float d = (lv - s.lvP) * rk; float a = s.lvP;
-              for (int i = 0; i < k; ++i) { a += d; s.L[i] *= a; s.R[i] *= a; p = std::max(p, std::max(std::fabs(s.L[i]), std::fabs(s.R[i]))); busL[bus][i] += s.L[i]; busR[bus][i] += s.R[i]; }
+              float* bl = bus < 0 ? dryL : busL[bus]; float* br = bus < 0 ? dryR : busR[bus];
+              for (int i = 0; i < k; ++i) { a += d; s.L[i] *= a; s.R[i] *= a; p = std::max(p, std::max(std::fabs(s.L[i]), std::fabs(s.R[i]))); bl[i] += s.L[i]; br[i] += s.R[i]; }
               s.lvP = lv; }
             pk[idx] = p;
             for (int f = 0; f < NSEND; ++f) {
@@ -603,7 +606,7 @@ struct Audio {
             const int g = gOf(i);
             const bool muted = st[i].p[SP_MUTE] >= 0.5f, audible = !muted && (!anySolo || chSolo[i] || (g >= 0 && grSolo[g]));
             const int o = static_cast<int>(st[i].p[SP_OUT]);
-            stageB(st[i], i, audible, o >= 3 ? std::min(NBUS - 1, o) : g < 0 ? 0 : 1 + g);
+            stageB(st[i], i, audible, o >= 3 ? std::min(NBUS - 1, o) : g >= 0 ? 1 + g : i == CH_VOZ ? -1 : 0);
         }
         for (int g = 0; g < NGRP; ++g) {
             Strip& s = grp[g];
@@ -665,6 +668,7 @@ struct Audio {
         // avería: un valor imposible o desmesurado (más de +36 dB) deja el bloque en silencio y reinicia los efectos, nunca ruido
         { float acc = 0, top = 0; for (int i = 0; i < k; ++i) { acc += L[i] + R[i]; top = std::max(top, std::max(std::fabs(L[i]), std::fabs(R[i]))); }
           if (!std::isfinite(acc) || !(top < 64.0f)) { std::fill(L, L + k, 0.0f); std::fill(R, R + k, 0.0f); mfx.reset(); mdist.reset(); mdj.reset(); mlpf.reset(); mhpf.reset(); bcomp.reset(); } }
+        for (int i = 0; i < k; ++i) { L[i] += dryL[i]; R[i] += dryR[i]; }   // la voz, limpia de efectos del máster
         bcomp.process(L, R, k); bcGrDb.store(bcomp.lastGrDb, std::memory_order_relaxed);   // compresor de bus: une la mezcla antes del volumen y el limitador
         { const float vol = mp[MP_VOL], d = (vol - volP) * rk; float a = volP;
           for (int i = 0; i < k; ++i) { a += d; L[i] *= a; R[i] *= a; } volP = vol; }

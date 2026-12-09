@@ -10,6 +10,7 @@
 - [x] Más ajustes de Jorge (7-12, más tarde): octavas **menos a menudo** (y al menos 2 frases sin), en **ráfagas rítmicas** de 2 o 4 compases al final de la frase (saltos a semicorcheas y corcheas; la altura sube compás a compás o se queda en 1-2 octavas). **Más voces**: sin batería ni break, una cada 1-4 compases; ahora también con batería, una cada 3-8. El botón Kaks se veía apagado al cambiar de pestaña (lo apagaba la web, el Kaks seguía): arreglado.
 - [x] Jorge (8-12): **fuera las octavas** de Kaks (Moog y Phatty).
 - [x] Jorge (9-12): los **combos del máster se quedan fijos**: cargar una memoria o el Home ya no los cambia (antes, el Home del 6-12 le devolvió unos combos viejos; los suyos salieron del estado guardado en la toma del 8-12).
+- [x] Jorge (9-12): **la voz no pasa por los efectos del máster**: entra después de ellos, antes del compresor, el volumen y el limitador. Sus envíos (reverb, delay) vuelven por el máster como siempre.
 - [ ] Ajustarlo de oído en un ensayo (cada cuánto, cuánto mueve). Lo que hace Kaks automático no queda en el `live.freon` (sí en el audio grabado).
 
 ## Web: el elegido, siempre con el punto rojo (7-12-2026)

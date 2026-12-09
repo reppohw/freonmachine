@@ -98,6 +98,7 @@ Instruments, Live, Mixer y Settings, con **todos** los parámetros a la vista.
   - Modo «Notas MIDI»: solo suena mientras llegan notas y las sigue de tono.
   - Visualizador con lo grabado, la zona de lectura y cada grano.
 - **Voice:** transformador de voz en vivo.
+  - Los efectos del máster (filtro, drive, repeat, gater, space…) no le afectan: la voz entra en el máster después de ellos (sí pasa por el compresor, el volumen y el limitador). Si la metes en un grupo o en una salida directa, va con ellos.
   - Limpieza: entrada, ganancia, paso alto, puerta, compresor y de-esser.
   - Detecta el tono que cantas (lo enseña en pantalla) y cambia tono y formantes por
     separado, sin efecto «ardilla».
