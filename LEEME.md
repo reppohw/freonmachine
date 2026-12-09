@@ -139,7 +139,7 @@ Instruments, Live, Mixer y Settings, con **todos** los parámetros a la vista.
 - **Combinaciones (8 memorias):** juntan los efectos de máster que tú elijas, por ejemplo filtro,
   delay y repeat. Ajusta los efectos como quieras, pulsa Save y elige un hueco: entran los que tengan
   cantidad, con todos sus knobs, y el botón muestra cuáles son. Pulsar la deja puesta; mantener solo
-  suena mientras mantienes.
+  suena mientras mantienes. Se quedan fijas: cargar una memoria o el Home no las cambia.
   - **Crossfader Dry–Wet (CC 95 en el mezclador, knob 8 arriba en el MC-24):** lleva la combinación activa de seco a efecto, moviendo todos sus knobs desde donde estaban hasta lo guardado.
   - **Editarla:** con una activa, lo que muevas en sus efectos se guarda en ella al momento; si subes
     otro efecto se añade, y si bajas uno a cero sale. Save sobre un hueco ocupado lo sustituye.

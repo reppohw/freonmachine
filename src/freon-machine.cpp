@@ -1496,8 +1496,9 @@ struct Control {
         if (ok != !saveErr) { saveErr = !ok; srv.broadcast(std::string("saveerr ") + (saveErr ? "1" : "0")); }
         if (!ok) { dirty = true; dirtyAt = std::chrono::steady_clock::now() + std::chrono::seconds(5); }
     }
-    // --- memorias: fotos completas del sistema (sintes, batería, mezclador, efectos, sampler, breaks, combinaciones…)
-    // en memorias/NOMBRE.json. Cargar una lo cambia todo menos los ajustes de MIDI (canales y controladoras), que son del montaje.
+    // --- memorias: fotos completas del sistema (sintes, batería, mezclador, efectos, sampler, breaks…)
+    // en memorias/NOMBRE.json. Cargar una lo cambia todo menos los ajustes de MIDI (canales y controladoras), que son del montaje,
+    // y los combos del máster, que se quedan fijos.
     std::string memDir() const { return base + "/memorias"; }
     // Efectos de actuación: al encender (y al cargar una memoria) empiezan apagados, aunque se guardaran puestos. Un Repeat o un
     // Freeze que arranca solo tapa todo lo demás. Space, Delay, filtros y el resto conservan su ajuste.
@@ -1540,9 +1541,13 @@ struct Control {
         if (learn_ >= 0) learnStop();
         comboOff();
         std::map<std::string, float> keepF; std::map<std::string, std::string> keepS;   // el montaje MIDI no cambia
-        for (auto& [k, v] : st) if (k.rfind("midi.", 0) == 0 || k == "rec.stems") keepF[k] = v;   // el montaje (MIDI) y si se graba multipista no cambian
-        for (auto& [k, v] : ss) if (k.rfind("midi.", 0) == 0) keepS[k] = v;
+        // las combinaciones del máster (cb.0. … cb.7.) tampoco: son de Jorge, fijas (8-12-2026); las de la memoria se ignoran
+        const auto combo = [](const std::string& k) { return k.size() > 4 && k.compare(0, 3, "cb.") == 0 && k[3] >= '0' && k[3] <= '9' && k[4] == '.'; };
+        for (auto& [k, v] : st) if (k.rfind("midi.", 0) == 0 || k == "rec.stems" || combo(k)) keepF[k] = v;   // el montaje (MIDI), si se graba multipista y los combos no cambian
+        for (auto& [k, v] : ss) if (k.rfind("midi.", 0) == 0 || combo(k)) keepS[k] = v;
         const std::string keep = file; file = f; load(); file = keep;
+        for (auto it = st.begin(); it != st.end();) it = combo(it->first) ? st.erase(it) : std::next(it);
+        for (auto it = ss.begin(); it != ss.end();) it = combo(it->first) ? ss.erase(it) : std::next(it);
         for (auto& [k, v] : keepF) st[k] = v;
         for (auto& [k, v] : keepS) ss[k] = v;
         performanceOff();
