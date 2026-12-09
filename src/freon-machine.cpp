@@ -1113,7 +1113,7 @@ struct Control {
         }
         for (int i = 0; i < MP_COUNT; ++i) st[std::string("m.") + kMP[i]] = kMpDef[i];
     }
-    static constexpr float kStateVer = 18;
+    static constexpr float kStateVer = 19;
     static std::string presetKey(int e, int s) { return std::string("pre.") + kEng[e].key + "." + std::to_string(s) + "."; }
     static std::vector<int> engIdx(int e) { std::vector<int> v; for (int i = 0; i < kEng[e].np; ++i) v.push_back(i); for (int i = 0; i < kEng[e].nb; ++i) v.push_back(kBtn0 + i); return v; }
     static bool isEngParam(const std::string& k) {
@@ -1306,6 +1306,10 @@ struct Control {
                 if (fi == 7 || fi == 13 || fi == 14 || fi == 15) continue;
                 const std::string k = "d.l" + std::to_string(l) + "." + kLaneKeys[fi]; const auto d = defs.find(k); if (d != defs.end()) st[k] = d->second;
             }
+        }
+        if (ver >= 15 && ver < 19) {   // 9-12-2026: clap y toms suenan 2,5 dB más con el mismo Level: se baja su Level para que suenen igual
+            for (int l : {2, 3, 4}) { if ((ver < 18 && l == 3) || (ver < 16 && l == 2)) continue;   // los que se acaban de poner de fábrica ya valen
+                const std::string k = "d.l" + std::to_string(l) + ".level"; st[k] = std::clamp(st[k] * 0.75f, 0.0f, 1.0f); }
         }
         if (ver < 12) for (int f = 0; f < NSEND; ++f) {   // envíos con knobs nuevos: valores de partida
             const std::string F = "fx" + std::to_string(f) + "."; const int t = std::clamp(static_cast<int>(st[F + "type"]), 0, FX_COUNT - 1);

@@ -20,6 +20,7 @@
 - [x] Jorge (9-12): **la voz no pasa por los efectos del máster**: entra después de ellos, antes del compresor, el volumen y el limitador. Sus envíos (reverb, delay) vuelven por el máster como siempre.
 - [x] Jorge (9-12): **clicks de la puerta de la voz** al hablar alto: ahora se abre en el umbral y no se cierra hasta 6 dB por debajo, espera 80 ms y abre en ~5 ms sin esquinas.
 - [ ] Ganancia de la Scarlett en la Freon (9-12, aparcado por Jorge): en Linux el controlador no se entera de los knobs de ganancia (lee la posición solo al conectar; los botones como 48V sí avisan). Se probó y se quitó: con el valor viejo, cargar una memoria habría movido la ganancia sin querer. Alternativa si vuelve: mover la ganancia desde la Freon.
+- [x] Jorge (9-12): **clap y toms, +2,5 dB de fábrica** en todos los kits (los tenía con Level al máximo y drive en los toms para que se oyeran). Su Level guardado baja al 75 % (estado v19) y suenan igual; ahora les queda recorrido. El drive que puso se queda.
 - [ ] Ajustarlo de oído en un ensayo (cada cuánto, cuánto mueve). Lo que hace Kaks automático no queda en el `live.freon` (sí en el audio grabado).
 
 ## Web: el elegido, siempre con el punto rojo (7-12-2026)

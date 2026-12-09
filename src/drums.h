@@ -422,7 +422,8 @@ inline float kitTrim(int kit, int l) {
     static const float D[6][9] = {{1.9f, -2.4f, 0.0f, -2.8f, -2.3f, -0.6f, -3.1f, -0.5f, -0.5f}, {1.6f, -1.0f, -1.9f, 1.1f, 0.7f, 1.1f, 0.8f, 1.5f, 1.5f}, {-3.2f, -0.1f, -2.6f, -6.4f, -6.3f, -3.9f, -4.1f, -5.5f, -13.0f}, {-9.3f, -10.8f, -8.5f, -11.0f, -11.0f, -9.0f, -10.9f, -14.3f, -14.5f}, {3.8f, 11.2f, 5.1f, -1.7f, -1.9f, -1.3f, 6.0f, -10.4f, 3.7f}, {-7.0f, -2.6f, 0.0f, -7.7f, -7.7f, -1.3f, -4.6f, -10.1f, -7.7f}};   // DRM: igualada al 909 (los dos DRUM como toms; el MULTI, como el rim de antes)
     // Punto de partida con los Level al 75 % (mezcla de Jorge, 13-11-2026): 808 con su equilibrio entre sonidos
     // (el perc subido, lo tenía demasiado bajo; el clap, +1,7 dB en la mezcla rehecha); los demás kits suenan como antes con Level 0,8 (la caja, 0,52)
-    static const float M[2][9] = {{0.56f, 0.56f, 4.18f, 2.5f, 2.5f, 1.39f, 0.6f, 2.5f, 2.5f}, {0.56f, -3.18f, 0.56f, 0.56f, 0.56f, 0.56f, 0.56f, 0.56f, 0.56f}};
+    // Clap y toms, +2,5 dB en todos los kits (Jorge, 9-12-2026: los tenía al máximo; ahora su nivel es el 75 % y le queda recorrido)
+    static const float M[2][9] = {{0.56f, 0.56f, 6.68f, 5.0f, 5.0f, 1.39f, 0.6f, 2.5f, 2.5f}, {0.56f, -3.18f, 3.06f, 3.06f, 3.06f, 0.56f, 0.56f, 0.56f, 0.56f}};
     const int k = kit == KIT_P808 ? 0 : kit == KIT_P909 ? 1 : kit == KIT_CYC ? 2 : kit == KIT_GB ? 3 : kit == KIT_EXP ? 4 : kit == KIT_DRM1 ? 5 : -1;
     const int c = std::clamp(l, 0, 8);
     return k < 0 ? 1.0f : std::pow(10.0f, (D[k][c] + M[k == 0 ? 0 : 1][c]) / 20.0f);   // k < 0: recetas antiguas (sonidos de serie del sampler)
