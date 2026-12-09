@@ -891,10 +891,10 @@ struct Control {
     std::string brkDir() const { return base + "/breaks"; }
     // Los sonidos de fábrica del sampler y los breaks se generan una vez y se guardan en cache/ (en la Pi 3, generarlos
     // costaba ~5 s de cada arranque). La caché lleva la frecuencia y la fecha de compilación: si cambia, se rehace sola.
-    // 909 con tus muestras: samples/909/ch.wav (HH cerrado) y oh.wav (HH abierto). Si están, el kit 909 las toca en
+    // 909 con tus muestras: samples/909/ch.wav (HH cerrado), oh.wav (HH abierto) y ride.wav. Si están, el kit 909 las toca en
     // vez de los sintetizados; si no, sigue sintetizado. Se miran al arrancar y cada vez que se elige el kit 909
     void drum909Load() {
-        static const std::pair<int, const char*> kF[2] = {{5, "ch"}, {6, "oh"}};   // el ride.wav ya no se usa: el carril 7 es el cencerro
+        static const std::pair<int, const char*> kF[3] = {{5, "ch"}, {6, "oh"}, {7, "ride"}};
         for (const auto& [l, nm] : kF) {
             const std::string f = sampDir() + "/909/" + nm + ".wav"; std::error_code ec;
             const auto sz = std::filesystem::exists(f, ec) ? static_cast<long long>(std::filesystem::file_size(f, ec)) : -1;
@@ -1813,7 +1813,7 @@ struct Control {
     }
     // nombre legible de un parámetro (para la web: «T1 · Cutoff», «Kick · Level»…)
     std::string keyLabel(const std::string& k) {
-        static const char* kLane[8] = {"Kick", "Snare", "Clap", "Hi tom", "Low tom", "Closed HH", "Open HH", "Cowbell"};
+        static const char* kLane[8] = {"Kick", "Snare", "Clap", "Hi tom", "Low tom", "Closed HH", "Open HH", "Metal"};
         if (k.size() > 3 && k[0] == 't' && std::isdigit(static_cast<unsigned char>(k[1])) && k[2] == '.') {
             const int t = k[1] - '1'; const std::string f = k.substr(3);
             for (int e = 0; e < E_COUNT; ++e) { const std::string pre = std::string(kEng[e].key) + "."; if (f.rfind(pre, 0) != 0) continue;
@@ -1822,7 +1822,7 @@ struct Control {
                 return (t == 0 ? std::string("T4") : "T" + std::to_string(t)) + " · " + lab; }
             return k;
         }
-        if (k.rfind("d.l", 0) == 0 && k.size() > 5) { const int l = k[3] - '0'; return std::string(l >= 0 && l < 8 ? kLane[l] : "Drum") + " · " + k.substr(5); }
+        if (k.rfind("d.l", 0) == 0 && k.size() > 5) { const int l = k[3] - '0'; return std::string(l == 7 && static_cast<int>(st["d.kit"]) == 0 ? "Cowbell" : l >= 0 && l < 8 ? kLane[l] : "Drum") + " · " + k.substr(5); }   // 808: el carril 7 es su cencerro
         if ((k[0] == 'c' || k[0] == 'g') && k.find('.') != std::string::npos) {
             const int i = std::atoi(k.c_str() + 1); const std::string f = k.substr(k.find('.') + 1);
             std::string n = k[0] == 'g' ? std::string("Group ") + static_cast<char>('A' + i) : i >= 0 && i < NCH ? kChNames[i] : "Channel";
@@ -2647,7 +2647,7 @@ struct Control {
         { const int ch = chOf("t1.ch");
           if (ch >= 0) {
             const char* extra = nullptr; const char* const* slots = drumSlots(static_cast<int>(st["d.kit"]), extra);
-            // columnas en el orden de la pantalla y de la controladora: bombo, caja, HH cerrado, HH abierto, clap, tom alto, tom bajo, cencerro
+            // columnas en el orden de la pantalla y de la controladora: bombo, caja, HH cerrado, HH abierto, clap, tom alto, tom bajo, metal
             static const int kCol[8] = {0, 1, 5, 6, 2, 3, 4, 7};
             const bool k808 = static_cast<int>(st["d.kit"]) == 0;
             for (int k = 0; k < 8; ++k) for (int c = 0; c < 8; ++c) {
@@ -3522,7 +3522,7 @@ int oxiExport(const std::string& dir) {
         oxiWrite(dir, std::string("Freon ") + oxiAscii(kEng[e].name), "F" + oxiAscii(kEng[e].key).substr(0, 3), ps); ++files;
     }
     // batería: mismas columnas que en la pantalla
-    static const char* kSnd[8] = {"Kick", "Snare", "HH closed", "HH open", "Clap", "Hi tom", "Low tom", "Cowbell"}; static const char kPre[9] = "KSCOLHTB";
+    static const char* kSnd[8] = {"Kick", "Snare", "HH closed", "HH open", "Clap", "Hi tom", "Low tom", "Metal"}; static const char kPre[9] = "KSCOLHTM";
     struct KitDef { const char* title; const char* abbr; int uiKit; }; static const KitDef kKits[3] = {{"Freon Drums", "FDRM", 1}, {"Freon Drums FM", "FDFM", 2}, {"Freon Drums Chip", "FDCH", 3}};
     const auto lbl = [](const std::string& k, bool fm) -> std::pair<std::string, std::string> {
         static const std::map<std::string, std::pair<std::string, std::string>> A = {{"level", {"Level", "LVL"}}, {"tune", {"Pitch", "PIT"}}, {"decay", {"Decay", "DEC"}}, {"tone", {"Tone", "TON"}}, {"snap", {"Snap", "SNP"}}, {"sweep", {"Sweep", "SWP"}}, {"filt", {"Filter", "FLT"}}, {"reso", {"Reso", "RES"}}, {"vel", {"Velocity", "VEL"}}, {"color", {"FM", "FMA"}}, {"shape", {"Ratio", "RAT"}}, {"contour", {"FM decay", "FMD"}}, {"pan", {"Pan", "PAN"}}};
@@ -3581,7 +3581,7 @@ int levelsTest() {
         std::printf("%-10s MEDIA: %.1f dB\n\n", kEng[e].name, sum / std::max(cnt, 1));
     }
     // batería: un golpe a velocidad 110 (808: 75), ventana de 100 ms
-    static const char* KN[6] = {"808", "909", "FM", "Game Boy", "Exp", "DRM"}; static const int KI[6] = {KIT_P808, KIT_P909, KIT_CYC, KIT_GB, KIT_EXP, KIT_DRM1}; static const char* SN[8] = {"Bombo", "Caja", "Clap", "Tom al", "Tom ba", "HH cer", "HH abi", "Cencerro"};
+    static const char* KN[6] = {"808", "909", "FM", "Game Boy", "Exp", "DRM"}; static const int KI[6] = {KIT_P808, KIT_P909, KIT_CYC, KIT_GB, KIT_EXP, KIT_DRM1}; static const char* SN[8] = {"Bombo", "Caja", "Clap", "Tom al", "Tom ba", "HH cer", "HH abi", "Metal"};
     std::printf("%-6s", ""); for (auto* n : KN) std::printf("%14s", n); std::printf("\n");
     for (int l = 0; l < 8; ++l) {
         std::printf("%-6s", SN[l]);
