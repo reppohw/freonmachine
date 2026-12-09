@@ -87,7 +87,7 @@ en Components.
 
 
 Las 8 columnas son los 8 sonidos, en el orden de la pantalla: bombo, caja, HH cerrado,
-HH abierto, clap, rim, tom y perc. Hay dos vistas, que se cambian con Mode.
+HH abierto, clap, tom alto, tom bajo y Metal (ride, crash o perc metálico). Hay dos vistas, que se cambian con Mode.
 
 ### Vista «Kit»: 2 parámetros por sonido, por páginas
 

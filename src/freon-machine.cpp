@@ -803,7 +803,7 @@ Sample* synthSample(float sr, const char* name, int eng, int preset, std::vector
     trimTail(*s); return s;
 }
 Sample* drumSample(float sr, const char* name, int kit, int lane, float sec, float tune = 0, float decay = 0.5f) {
-    DrumMachine d; d.prepare(sr); d.kit = kit; d.lane[static_cast<size_t>(lane)].tune = tune; d.lane[static_cast<size_t>(lane)].decay = decay; d.hit(lane, 120);
+    DrumMachine d; d.prepare(sr); d.kit = kit; d.oldPerc = true; d.lane[static_cast<size_t>(lane)].tune = tune; d.lane[static_cast<size_t>(lane)].decay = decay; d.hit(lane, 120);
     Sample* s = newSample(sr, sec, name); float b[8][256]; float* o[8]; for (int i = 0; i < 8; ++i) o[i] = b[i];
     for (size_t p = 0; p < s->size(); p += 256) { const int k = static_cast<int>(std::min<size_t>(256, s->size() - p)); d.render(o, k); for (int i = 0; i < k; ++i) s->L[p + static_cast<size_t>(i)] = s->R[p + static_cast<size_t>(i)] = b[lane][i]; }
     trimTail(*s); return s;
@@ -1092,10 +1092,10 @@ struct Control {
             st[L + "tune"] = 0; st[L + "decay"] = 0.5f; st[L + "snap"] = 0.5f; st[L + "filt"] = 0; st[L + "reso"] = 0.2f; st[L + "sweep"] = 0.5f; st[L + "level"] = 0.75f; st[L + "pan"] = 0; st[L + "vel"] = 0.8f;
             st[L + "tone"] = 0.5f; st[L + "color"] = kCycColor[l]; st[L + "shape"] = kCycShape[l]; st[L + "contour"] = kCycContour[l];
             st[L + "mute"] = 0; st[L + "note"] = static_cast<float>(N[l]); st[L + "out"] = static_cast<float>(kLaneOut[l]); st[L + "drive"] = 0;
-            // DRM: valores de partida de cada canal (los de la emulación de Fable): Kick, Snare, Clap, MULTI, DRUM 1, HH 1, HH 2, DRUM 2
+            // DRM: valores de partida de cada canal (los de la emulación de Fable): Kick, Snare, Clap, DRUM 2, DRUM 1, HH 1, HH 2, MULTI
             static const float kDrm[8][7] = {{0.35f, 0.25f, 0.45f, 0.3f, 0.3f, 0.25f, 0.35f}, {0.3f, 0.3f, 0.4f, 0.6f, 0.6f, 0.55f, 0.35f}, {0.35f, 0.4f, 0.4f, 0.45f, 0.5f, 0.55f, 0.3f},
-                {0.4f, 0.63f, 0.5f, 0.3f, 0.61f, 0.0f, 0.3f}, {0.45f, 0.35f, 0.68f, 0.3f, 0.0f, 0.3f, 0.2f}, {0.35f, 0.6f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f}, {0.55f, 0.6f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f},
-                {0.45f, 0.5f, 0.68f, 0.3f, 0.0f, 0.3f, 0.2f}};
+                {0.45f, 0.5f, 0.68f, 0.3f, 0.0f, 0.3f, 0.2f}, {0.45f, 0.35f, 0.68f, 0.3f, 0.0f, 0.3f, 0.2f}, {0.35f, 0.6f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f}, {0.55f, 0.6f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f},
+                {0.4f, 0.63f, 0.5f, 0.3f, 0.61f, 0.0f, 0.3f}};
             for (int j = 0; j < 7; ++j) st[L + "k" + std::to_string(j)] = kDrm[l][j];
         }
         st["sub.ch"] = 9; st["sub.on"] = 1; st["sub.oct"] = -2; st["sub.tone"] = 0.2f; st["sub.glide"] = 0.03f; st["sub.vol"] = 0.75f; st["sub.mode"] = 1; st["sub.src"] = 1;
@@ -1113,7 +1113,7 @@ struct Control {
         }
         for (int i = 0; i < MP_COUNT; ++i) st[std::string("m.") + kMP[i]] = kMpDef[i];
     }
-    static constexpr float kStateVer = 17;
+    static constexpr float kStateVer = 18;
     static std::string presetKey(int e, int s) { return std::string("pre.") + kEng[e].key + "." + std::to_string(s) + "."; }
     static std::vector<int> engIdx(int e) { std::vector<int> v; for (int i = 0; i < kEng[e].np; ++i) v.push_back(i); for (int i = 0; i < kEng[e].nb; ++i) v.push_back(kBtn0 + i); return v; }
     static bool isEngParam(const std::string& k) {
@@ -1298,6 +1298,13 @@ struct Control {
             for (int e = 0; e < E_COUNT; ++e) for (int sl = 0; sl < 8; ++sl) {
                 const std::string P = presetKey(e, sl); if (st[P + "user"] >= 0.5f) continue;
                 for (int i : engIdx(e)) { const auto d = defs.find(P + std::to_string(i)); if (d != defs.end()) st[P + std::to_string(i)] = d->second; }
+            }
+        }
+        if (ver > 0 && ver < 18) {   // 9-12-2026: el rim pasa a ser el tom alto y el perc, el metal (la DRM: DRUM 2 y MULTI).
+            // Esos dos sonidos empiezan con sus valores de fábrica; las notas MIDI, el canal de la mezcla y el paneo se quedan
+            for (int l : {3, 7}) for (int fi = 0; fi < kNLane; ++fi) {
+                if (fi == 7 || fi == 13 || fi == 14 || fi == 15) continue;
+                const std::string k = "d.l" + std::to_string(l) + "." + kLaneKeys[fi]; const auto d = defs.find(k); if (d != defs.end()) st[k] = d->second;
             }
         }
         if (ver < 12) for (int f = 0; f < NSEND; ++f) {   // envíos con knobs nuevos: valores de partida
@@ -1806,7 +1813,7 @@ struct Control {
     }
     // nombre legible de un parámetro (para la web: «T1 · Cutoff», «Kick · Level»…)
     std::string keyLabel(const std::string& k) {
-        static const char* kLane[8] = {"Kick", "Snare", "Clap", "Rim", "Tom", "Closed HH", "Open HH", "Perc"};
+        static const char* kLane[8] = {"Kick", "Snare", "Clap", "Hi tom", "Low tom", "Closed HH", "Open HH", "Metal"};
         if (k.size() > 3 && k[0] == 't' && std::isdigit(static_cast<unsigned char>(k[1])) && k[2] == '.') {
             const int t = k[1] - '1'; const std::string f = k.substr(3);
             for (int e = 0; e < E_COUNT; ++e) { const std::string pre = std::string(kEng[e].key) + "."; if (f.rfind(pre, 0) != 0) continue;
@@ -2640,7 +2647,7 @@ struct Control {
         { const int ch = chOf("t1.ch");
           if (ch >= 0) {
             const char* extra = nullptr; const char* const* slots = drumSlots(static_cast<int>(st["d.kit"]), extra);
-            // columnas en el orden de la pantalla y de la controladora: bombo, caja, HH cerrado, HH abierto, clap, rim, tom, perc
+            // columnas en el orden de la pantalla y de la controladora: bombo, caja, HH cerrado, HH abierto, clap, tom alto, tom bajo, metal
             static const int kCol[8] = {0, 1, 5, 6, 2, 3, 4, 7};
             const bool k808 = static_cast<int>(st["d.kit"]) == 0;
             for (int k = 0; k < 8; ++k) for (int c = 0; c < 8; ++c) {
@@ -3515,7 +3522,7 @@ int oxiExport(const std::string& dir) {
         oxiWrite(dir, std::string("Freon ") + oxiAscii(kEng[e].name), "F" + oxiAscii(kEng[e].key).substr(0, 3), ps); ++files;
     }
     // batería: mismas columnas que en la pantalla
-    static const char* kSnd[8] = {"Kick", "Snare", "HH closed", "HH open", "Clap", "Rim", "Tom", "Perc"}; static const char kPre[9] = "KSCOLRTP";
+    static const char* kSnd[8] = {"Kick", "Snare", "HH closed", "HH open", "Clap", "Hi tom", "Low tom", "Metal"}; static const char kPre[9] = "KSCOLHTM";
     struct KitDef { const char* title; const char* abbr; int uiKit; }; static const KitDef kKits[3] = {{"Freon Drums", "FDRM", 1}, {"Freon Drums FM", "FDFM", 2}, {"Freon Drums Chip", "FDCH", 3}};
     const auto lbl = [](const std::string& k, bool fm) -> std::pair<std::string, std::string> {
         static const std::map<std::string, std::pair<std::string, std::string>> A = {{"level", {"Level", "LVL"}}, {"tune", {"Pitch", "PIT"}}, {"decay", {"Decay", "DEC"}}, {"tone", {"Tone", "TON"}}, {"snap", {"Snap", "SNP"}}, {"sweep", {"Sweep", "SWP"}}, {"filt", {"Filter", "FLT"}}, {"reso", {"Reso", "RES"}}, {"vel", {"Velocity", "VEL"}}, {"color", {"FM", "FMA"}}, {"shape", {"Ratio", "RAT"}}, {"contour", {"FM decay", "FMD"}}, {"pan", {"Pan", "PAN"}}};
@@ -3574,7 +3581,7 @@ int levelsTest() {
         std::printf("%-10s MEDIA: %.1f dB\n\n", kEng[e].name, sum / std::max(cnt, 1));
     }
     // batería: un golpe a velocidad 110 (808: 75), ventana de 100 ms
-    static const char* KN[6] = {"808", "909", "FM", "Game Boy", "Exp", "DRM"}; static const int KI[6] = {KIT_P808, KIT_P909, KIT_CYC, KIT_GB, KIT_EXP, KIT_DRM1}; static const char* SN[8] = {"Bombo", "Caja", "Clap", "Rim", "Tom", "HH cer", "HH abi", "Perc"};
+    static const char* KN[6] = {"808", "909", "FM", "Game Boy", "Exp", "DRM"}; static const int KI[6] = {KIT_P808, KIT_P909, KIT_CYC, KIT_GB, KIT_EXP, KIT_DRM1}; static const char* SN[8] = {"Bombo", "Caja", "Clap", "Tom al", "Tom ba", "HH cer", "HH abi", "Metal"};
     std::printf("%-6s", ""); for (auto* n : KN) std::printf("%14s", n); std::printf("\n");
     for (int l = 0; l < 8; ++l) {
         std::printf("%-6s", SN[l]);

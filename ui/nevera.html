@@ -4175,8 +4175,8 @@ function flTick(dt) {
       const x = n > 0 ? (Math.min(96, Math.max(24, n)) - 24) / 72 * C * 0.9 + C * 0.05 : Math.random() * C;
       AS.ice.push({ x: x + (Math.random() - 0.5) * 2, y: -1, len: R * (0.025 + (0.03 + 0.05 * ix) * Math.random() + 0.02 * k), vy: 0, hang: 0.18, knife: revealed >= 2 && a >= 2 });
     }
-    if ((h & 16) && Math.random() < 0.2 + 0.8 * ix) AS.rings.push({ x: C * (0.15 + Math.random() * 0.7), y: R * (0.25 + Math.random() * 0.55), r: 1, life: 1 });   // timbal: onda
-    if ((h & 136) && Math.random() < ix) shatter(Math.random() * C, R * (0.2 + Math.random() * 0.6), 4 + 10 * ix);
+    if ((h & 24) && Math.random() < 0.2 + 0.8 * ix) AS.rings.push({ x: C * (0.15 + Math.random() * 0.7), y: R * (0.25 + Math.random() * 0.55), r: 1, life: 1 });   // toms: onda
+    if ((h & 128) && Math.random() < ix) shatter(Math.random() * C, R * (0.2 + Math.random() * 0.6), 4 + 10 * ix);
     if ((h & 1) && CHAOS() > 0 && Math.random() < CHAOS() * 0.5) AS.rings.push({ x: C * Math.random(), y: R * Math.random(), r: 1, life: 1 });   // descontrol: cada bombo, ondas                                                // rim y perc: chispas
     if ((h & 6) && a >= 1 && Math.random() < 0.5 * (AS.dens ?? 1)) shatter(Math.random() * AS.cols, AS.rows * (0.3 + Math.random() * 0.5), 6 + a * 4);
     if ((h & (1 << 12)) && now - (FL.cubeT || 0) > 0.25) { FL.cubeT = now; spawnCube(Math.random() * AS.cols, -5); }
