@@ -12,7 +12,7 @@
 - [x] Jorge (9-12): los **combos del máster se quedan fijos**: cargar una memoria o el Home ya no los cambia (antes, el Home del 6-12 le devolvió unos combos viejos; los suyos salieron del estado guardado en la toma del 8-12).
 - [x] Jorge (9-12): **la voz no pasa por los efectos del máster**: entra después de ellos, antes del compresor, el volumen y el limitador. Sus envíos (reverb, delay) vuelven por el máster como siempre.
 - [x] Jorge (9-12): **clicks de la puerta de la voz** al hablar alto: ahora se abre en el umbral y no se cierra hasta 6 dB por debajo, espera 80 ms y abre en ~5 ms sin esquinas.
-- [x] Jorge (9-12): **ganancia de la Scarlett** (entradas 1 y 2, knobs sin tope): la Freon la lee, la enseña en Settings › Audio interface, la guarda con el estado y las memorias, y al cargar una memoria o el Home la devuelve a la tarjeta de 2 en 2 dB. Hizo falta sacar la tarjeta del modo MSD (hecho desde la Pi).
+- [ ] Ganancia de la Scarlett en la Freon (9-12, aparcado por Jorge): en Linux el controlador no se entera de los knobs de ganancia (lee la posición solo al conectar; los botones como 48V sí avisan). Se probó y se quitó: con el valor viejo, cargar una memoria habría movido la ganancia sin querer. Alternativa si vuelve: mover la ganancia desde la Freon.
 - [ ] Ajustarlo de oído en un ensayo (cada cuánto, cuánto mueve). Lo que hace Kaks automático no queda en el `live.freon` (sí en el audio grabado).
 
 ## Web: el elegido, siempre con el punto rojo (7-12-2026)

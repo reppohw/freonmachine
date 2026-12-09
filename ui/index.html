@@ -1166,11 +1166,6 @@ function buildSys() {
   const a = sel("Audio output", SYS.audio, devPairs(SYS.outs)), i = sel("Audio inputs", SYS.entrada, devPairs(SYS.ins, true));
   const refresh = () => keyBtn("↻ Refresh", "", () => { sendRaw("sys"); topMsg("Settings", "looking for interfaces and MIDI ports…"); });
   box.append(el("label", { class: "field" }, el("span", { class: "label" }, "Plugged something in?"), refresh()));
-  // ganancia de las entradas 1 y 2 de la interfaz (Scarlett 4.ª gen.: sus knobs no tienen tope). Se guarda con las memorias y el Home la recupera
-  { const gv = el("span", { class: "label" }), gf = el("label", { class: "field" }, el("span", { class: "label" }, "Interface gain"), gv);
-    const dg = () => { const g = [ST["hw.g1"], ST["hw.g2"]]; gf.hidden = !(g[0] >= 0 || g[1] >= 0); gv.textContent = g.map((x, q) => `In ${q + 1}: ${x >= 0 ? x + " dB" : "–"}`).join("   ·   "); };
-    regDraw("hw.g1", dg); regDraw("hw.g2", dg); dg(); box.append(gf,
-      el("p", { class: "hint" }, "Read from the interface's own gain knobs (0–70 dB). Saved with the state and memories; loading a memory or Home turns them back, 2 dB at a time.")); }
   const adv = el("div", { class: "row" });   // lo que casi nunca se toca, plegado
   const b = sel("Buffer", SYS.buffer, [64, 128, 256, 512, 1024, 2048].filter(n => n >= (SYS.minbuf || 64)).map(n => [n, `${n} · ${(1000 * n / SYS.rate).toFixed(1)} ms`]), adv);
   const r = sel("Sample rate", SYS.rate, [[44100, "44.1 kHz"], [48000, "48 kHz"]], adv);

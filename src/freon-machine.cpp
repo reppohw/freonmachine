@@ -37,7 +37,6 @@
 #include <unistd.h>
 #if defined(__linux__)
 #include <sys/mman.h>
-#include <alsa/asoundlib.h>
 #endif
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -883,33 +882,6 @@ std::atomic<int> gMixCh{15};   // canal del mezclador (0-15): sus notas son mute
 
 std::string lower(std::string s);
 // ------------------------------------------------------------------ estado y control (hilo de control)
-// Ganancia de las entradas 1 y 2 de la Scarlett (4.ª gen.; Jorge, 9-12-2026): sus knobs son infinitos, así que la Freon
-// lee dónde están (0-70 dB), los enseña, los guarda con el estado y las memorias y, al cargar una memoria o el Home, los
-// pone en la tarjeta. Solo en Linux (ALSA, la tarjeta fuera del modo MSD); en el Mac no hace nada. Solo el hilo de control.
-struct HwGain {
-#ifdef __linux__
-    snd_ctl_t* h = nullptr; snd_ctl_elem_value_t* v[2] = {nullptr, nullptr};
-    bool ok() const { return h != nullptr; }
-    bool open() {
-        close();
-        std::ifstream cards("/proc/asound/cards"); std::string l; int card = -1;
-        while (std::getline(cards, l)) if (l.find("]: USB-Audio - ") != std::string::npos && l.find("Scarlett") != std::string::npos) { card = std::atoi(l.c_str()); break; }
-        if (card < 0 || snd_ctl_open(&h, ("hw:" + std::to_string(card)).c_str(), SND_CTL_NONBLOCK) < 0) { h = nullptr; return false; }
-        for (int c = 0; c < 2; ++c) {
-            snd_ctl_elem_value_malloc(&v[c]); snd_ctl_elem_value_set_interface(v[c], SND_CTL_ELEM_IFACE_MIXER);
-            snd_ctl_elem_value_set_name(v[c], ("Line In " + std::to_string(c + 1) + " Gain Capture Volume").c_str());
-        }
-        if (get(0) < 0) { close(); return false; }   // esta tarjeta no tiene ganancia que leer (otra Scarlett, o en modo MSD)
-        return true;
-    }
-    void close() { for (auto*& x : v) { if (x) snd_ctl_elem_value_free(x); x = nullptr; } if (h) snd_ctl_close(h); h = nullptr; }
-    int get(int c) { if (!h || snd_ctl_elem_read(h, v[c]) < 0) return -1; return static_cast<int>(snd_ctl_elem_value_get_integer(v[c], 0)); }
-    bool put(int c, int dB) { if (!h) return false; snd_ctl_elem_value_set_integer(v[c], 0, std::clamp(dB, 0, 70)); return snd_ctl_elem_write(h, v[c]) >= 0; }
-    ~HwGain() { close(); }
-#else
-    bool ok() const { return false; } bool open() { return false; } void close() {} int get(int) { return -1; } bool put(int, int) { return false; }
-#endif
-};
 struct Control {
     Audio& au; web::Server srv; std::map<std::string, float> st; std::string file = "freon-estado.json";
     std::map<std::string, std::string> ss;       // claves de texto: archivos de los pads y del break
@@ -1110,7 +1082,6 @@ struct Control {
         for (int n = 0; n < 8; ++n) st["ms." + std::to_string(n) + ".on"] = 0;
         st["brk.on"] = 0; st["gran.on"] = 0; st["gran.frz"] = 0; st["voz.on"] = 0; ss["brk.name"] = "fab:0";
         st["d.kit"] = 0; st["d.var"] = 0; st["d.varKick"] = 1;   // Variation: un mando para toda la batería (y si entra el bombo)
-        st["hw.g1"] = -1; st["hw.g2"] = -1;   // ganancia de las entradas 1 y 2 de la interfaz (-1: no se sabe)
         st["cb.amt"] = 1; st["cb.sel"] = -1; for (int n = 0; n < kCombos; ++n) { st["cb." + std::to_string(n) + ".on"] = 0; st["cb." + std::to_string(n) + ".act"] = 0; ss["cb." + std::to_string(n) + ".keys"] = ""; }   // combinaciones de efectos (keys: macro aprendida)
         st["solo.mode"] = 0;   // solos: 0 = se suman (latch), 1 = exclusivo (X-OR)
         st["kaks.on"] = 0; st["kaks.amt"] = 0.5f;   // Kaks automático: encendido y cuánto toca
@@ -1164,7 +1135,6 @@ struct Control {
     // Rango válido de cada clave numérica (para no aceptar valores imposibles de la red, del MIDI o de un archivo dañado)
     bool rangeOf(const std::string& k, float& lo, float& hi) const {
         lo = -1e9f; hi = 1e9f;
-        if (k == "hw.g1" || k == "hw.g2") { lo = -1; hi = 70; return true; }
         if (k.size() > 3 && k[0] == 't' && k[2] == '.') {
             const std::string f = k.substr(3);
             if (f == "ch") { lo = 0; hi = 16; return true; }
@@ -1585,7 +1555,6 @@ struct Control {
         for (auto& [k, v] : keepF) st[k] = v;
         for (auto& [k, v] : keepS) ss[k] = v;
         performanceOff();
-        for (int c = 0; c < 2; ++c) { const float g = st["hw.g" + std::to_string(c + 1)]; hwTgt_[c] = g >= 0 ? static_cast<int>(std::lround(g)) : -1; }   // la ganancia de la interfaz vuelve a la de la memoria
         au.cmds.push({K_ALLOFF, 0, 0, 0, 0});   // notas sueltas de la configuración anterior, fuera
         pushAll(); mapDirty = true; dirty = true; dirtyAt = std::chrono::steady_clock::now();
         srv.broadcast("state " + stateJson()); srv.broadcast("memmsg loaded " + n);
@@ -2190,7 +2159,7 @@ struct Control {
     sala::Link sala_; bool salaApplying_ = false; unsigned salaGen_ = 0; std::chrono::steady_clock::time_point salaBpmAt_{};
     static bool salaLocal(const std::string& k) {
         auto ends = [&](const char* e) { const size_t n = std::strlen(e); return k.size() >= n && k.compare(k.size() - n, n, e) == 0; };
-        return k == "ver" || k.rfind("midi.", 0) == 0 || k.rfind("hw.", 0) == 0 || k.rfind("ui.", 0) == 0 || k.rfind("rec.", 0) == 0 || ends(".ch") || ends(".cue") || ends(".out")
+        return k == "ver" || k.rfind("midi.", 0) == 0 || k.rfind("ui.", 0) == 0 || k.rfind("rec.", 0) == 0 || ends(".ch") || ends(".cue") || ends(".out")
             || k == "m.vol" || k == "m.cueLvl" || k == "m.cueMode" || k == "m.lim";
     }
     std::string salaJson() const {
@@ -3360,23 +3329,6 @@ struct Control {
     }
     // Luces de estado en el canal del mezclador (notas 96-104): grabando, reloj, saturación, CPU, MIDI perdido,
     // error al guardar, breaks, granular y voz encendidos
-    // ganancia de la interfaz: se lee cada ~0,25 s; con un objetivo (memoria, Home) se lleva a él de 2 en 2 dB cada 60 ms,
-    // sin golpe. Si la tarjeta no está, se reintenta cada ~2 s y se queda el último valor conocido
-    HwGain hwg_; float hwAcc_ = 0; int hwTgt_[2] = {-1, -1}, hwRetry_ = 0;
-    void hwTick(float dt) {
-        const bool moving = hwTgt_[0] >= 0 || hwTgt_[1] >= 0;
-        hwAcc_ += dt; if (!moving && hwAcc_ < 0.24f) return; hwAcc_ = 0;
-        if (!hwg_.ok()) { if (hwRetry_-- > 0) return; hwRetry_ = 8; if (!hwg_.open()) return; }
-        for (int c = 0; c < 2; ++c) {
-            int cur = hwg_.get(c); if (cur < 0) { hwg_.close(); return; }
-            if (hwTgt_[c] >= 0) {
-                if (cur == hwTgt_[c]) hwTgt_[c] = -1;
-                else { const int nv = cur + std::clamp(hwTgt_[c] - cur, -2, 2); if (!hwg_.put(c, nv)) { hwg_.close(); return; } cur = nv; }
-            }
-            const std::string k = "hw.g" + std::to_string(c + 1);
-            if (st[k] != static_cast<float>(cur)) set(k, static_cast<float>(cur), -1);
-        }
-    }
     float clipHold = 0; bool hadClock = false;
     void statusLeds(float dt) {
         const int mc = mixCh(); if (mc < 0 || st["midi.fb"] < 0.5f) return;
@@ -3452,7 +3404,7 @@ struct Control {
                 last = now;
                 float pk[NCH + NGRP + 2]; float pmax = 0; { int i = 0; for (auto& p : au.peak) { pk[i] = p.exchange(0.0f); pmax = std::max(pmax, pk[i]); ++i; } }
                 if (pmax >= 0.99f) clipHold = 1.0f;
-                statusLeds(dt); hwTick(dt); xlPeaks(pk);
+                statusLeds(dt); xlPeaks(pk);
                 if (srv.anyClient()) {
                     std::string o = "lvl";
                     for (float p : pk) o += " " + jnum(p);
