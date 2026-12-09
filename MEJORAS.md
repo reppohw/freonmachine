@@ -11,6 +11,7 @@
 - [x] Jorge (8-12): **fuera las octavas** de Kaks (Moog y Phatty).
 - [x] Jorge (9-12): los **combos del máster se quedan fijos**: cargar una memoria o el Home ya no los cambia (antes, el Home del 6-12 le devolvió unos combos viejos; los suyos salieron del estado guardado en la toma del 8-12).
 - [x] Jorge (9-12): **la voz no pasa por los efectos del máster**: entra después de ellos, antes del compresor, el volumen y el limitador. Sus envíos (reverb, delay) vuelven por el máster como siempre.
+- [x] Jorge (9-12): **clicks de la puerta de la voz** al hablar alto: ahora se abre en el umbral y no se cierra hasta 6 dB por debajo, espera 80 ms y abre en ~5 ms sin esquinas.
 - [ ] Ajustarlo de oído en un ensayo (cada cuánto, cuánto mueve). Lo que hace Kaks automático no queda en el `live.freon` (sí en el audio grabado).
 
 ## Web: el elegido, siempre con el punto rojo (7-12-2026)

@@ -61,7 +61,7 @@ public:
         const float gateThr = p[VZ_GATE] <= -79.5f ? 0.0f : std::pow(10.0f, p[VZ_GATE] / 20.0f);
         const float ca = p[VZ_COMP], thrDb = -8.0f - 30.0f * ca, ratio = 1.0f + 7.0f * ca, makeup = std::pow(10.0f, (-thrDb * (1.0f - 1.0f / ratio)) * 0.5f / 20.0f);
         const float thrLin = std::pow(10.0f, thrDb / 20.0f);
-        const float atk = std::exp(-1.0f / (0.004f * sr_)), rel = std::exp(-1.0f / (0.12f * sr_)), gA = std::exp(-1.0f / (0.002f * sr_)), gR = std::exp(-1.0f / (0.1f * sr_));
+        const float atk = std::exp(-1.0f / (0.004f * sr_)), rel = std::exp(-1.0f / (0.12f * sr_)), gA = std::exp(-1.0f / (0.0012f * sr_)), gR = std::exp(-1.0f / (0.05f * sr_));   // puerta: dos etapas cada una (abre en ~5 ms, cierra en ~0,2 s), sin esquinas
         const float fShift = std::exp2(p[VZ_FORMANT] * 0.6f);   // ±0,6 octavas de formantes
         voiceSetup(mode);
         float maxGr = 0;
@@ -70,7 +70,12 @@ public:
             float x = src < 4 ? (src < ins ? in[src][i] : 0.0f) : 0.5f * (in[0][i] + (ins > 1 ? in[1][i] : 0.0f));
             x = hpf_.process(x * gain);
             const float ax = std::fabs(x); genv_ = ax > genv_ ? ax : genv_ * 0.9995f;
-            const float gt = gateThr > 0 && genv_ < gateThr ? 0.0f : 1.0f; gg_ = gt > gg_ ? gt + (gg_ - gt) * gA : gt + (gg_ - gt) * gR; x *= gg_;
+            // puerta (9-12-2026, clicks al hablar alto): se abre en el umbral y no se cierra hasta 6 dB por debajo, y espera
+            // 80 ms tras la última palabra; la ganancia pasa por dos suavizados seguidos, así no hay saltos que suenen a click
+            if (gateThr <= 0 || genv_ >= gateThr) { gOpen_ = true; gHold_ = static_cast<int>(0.08f * sr_); }
+            else if (genv_ < gateThr * 0.5f) { if (gHold_ > 0) --gHold_; else gOpen_ = false; }
+            const float gt = gOpen_ ? 1.0f : 0.0f, gc = gt > gg1_ ? gA : gR;
+            gg1_ = gt + (gg1_ - gt) * gc; gg_ = gg1_ + (gg_ - gg1_) * gc; x *= gg_;
             if (ca > 0.01f) {
                 const float lv = ax * gg_; cenv_ = lv > cenv_ ? lv + (cenv_ - lv) * atk : lv + (cenv_ - lv) * rel;
                 // por debajo del umbral no hace falta calcular nada (lo habitual): ahorra un log y un pow por muestra
@@ -253,7 +258,7 @@ private:
         const float d = y - m; l += d; r += d;
     }
 
-    float sr_ = 48000, genv_ = 0, gg_ = 1, cenv_ = 0, denv_ = 0;
+    float sr_ = 48000, genv_ = 0, gg_ = 1, gg1_ = 1, cenv_ = 0, denv_ = 0; bool gOpen_ = true; int gHold_ = 0;
     float ring_[kRN] = {}, acc_[3][kRN] = {}, dec_[kDN] = {}, dAcc_ = 0; long w_ = 0, dw_ = 0; int dCnt_ = 0;
     bool voiced_ = false; float inPer_ = 0, inPerNow_ = 480, corr_ = 0;
     Shifter sh_[3]; int nv_ = 1;
