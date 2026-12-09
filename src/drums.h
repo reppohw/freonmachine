@@ -4,8 +4,8 @@
 //
 // Cada sonido se describe como una «receta» de piezas sencillas (cuerpo con barrido de tono,
 // modulador FM, ruido filtrado, banco metálico de 6 cuadradas, clics) y una voz las toca.
-// Carriles: 0 bombo, 1 caja, 2 clap, 3 tom alto, 4 tom bajo, 5 HH cerrado, 6 HH abierto, 7 metal (ride, crash o perc metálico:
-// Decay corto = perc, largo = ride o crash). Hasta el 9-12-2026 el 3 era el rim y el 7 un perc.
+// Carriles: 0 bombo, 1 caja, 2 clap, 3 tom alto, 4 tom bajo, 5 HH cerrado, 6 HH abierto, 7 cencerro (CowbellVoice en todos los
+// kits menos FM, que usa su máquina CY_COW, y DRM, su MULTI). Hasta el 9-12-2026 el 3 era el rim y el 7 un perc.
 // En las recetas, el carril 8 es el perc antiguo (solo para los sonidos de serie del sampler).
 #pragma once
 #include <array>
@@ -91,8 +91,6 @@ inline DrumRecipe drumRecipe(int kit, int lane, float tune, float decay, float t
         case 4: r.body = 0.9f; r.wave = 0; r.f = 260 * s; r.stepPitch = true; r.stepMul = 0.93f; r.steps = 8; r.stepPer = 0.02f + decay * 0.05f; break;
         case 5: r.noise = 0.45f; r.noiseType = 2; r.noiseRate = (6 + tone * 10) * s; r.steps = 3; r.stepPer = 0.006f + decay * 0.012f; break;
         case 6: r.noise = 0.4f; r.noiseType = 2; r.noiseRate = (6 + tone * 10) * s; r.steps = 12; r.stepPer = 0.015f + decay * 0.04f; break;
-        // metal: el ruido corto de 7 bits suena tonal, como un platillo de consola; con más escalones dura como un ride
-        case 7: r.noise = 0.45f; r.noiseType = 2; r.noiseRate = (2.2f + tone * 3.0f) * s; r.steps = 15; r.stepPer = 0.02f + decay * 0.09f; break;
         default: r.body = 0.5f; r.wave = 2; r.f = 880 * s; r.stepPitch = true; r.stepMul = 1.5f; r.steps = 6; r.stepPer = 0.01f + decay * 0.04f; break;
         }
         break;
@@ -105,8 +103,6 @@ inline DrumRecipe drumRecipe(int kit, int lane, float tune, float decay, float t
         case 4: r.body = 0.7f; r.f = 55 * s; r.pitchMul = 320.0f / 55.0f; r.pitchTau = 0.03f + decay * 0.15f; r.bodyDec = 0.08f + decay * 0.3f; break;
         case 5: r.click = 2.5f; r.clickBP = -(7000 + tone * 6000); break;   // negativo = paso alto
         case 6: r.body = 0.12f; r.f = 11500 * semi(tune / 4); r.bodyDec = 0.08f + decay * 0.5f; r.click = 0.8f; break;
-        // metal: un seno con FM inarmónica (campana o platillo según Tone), sin ruido
-        case 7: r.body = 0.6f; r.f = 1150 * s; r.fmRatio = 1.414f; r.fmIndex = 3 + tone * 6; r.fmTau = 0.08f + decay * 0.6f; r.bodyDec = 0.15f + decay * 1.4f; break;
         default: r.noise = 0.5f; r.noiseType = 3; r.noiseRate = 8 + tone * 40; r.noiseDec = 0.005f + decay * 0.03f; break;
         }
         break;
@@ -222,7 +218,7 @@ struct DrumLane {
     float k[7] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};   // kit DRM: los 7 mandos del canal, en el orden del panel de la DRM1
     bool mute = false; int note = 36, out = 0;
 };
-// Valores de partida del kit FM por sonido (bombo, caja, clap, tom alto, tom bajo, HH cerrado, HH abierto, metal)
+// Valores de partida del kit FM por sonido (bombo, caja, clap, tom alto, tom bajo, HH cerrado, HH abierto, cencerro)
 inline const float kCycColor[8] = {0.35f, 0.5f, 0.5f, 0.3f, 0.3f, 0.6f, 0.6f, 0.55f};
 inline const float kCycShape[8] = {0.3f, 0.5f, 0.5f, 0.3f, 0.3f, 0.5f, 0.5f, 0.4f};
 inline const float kCycSweep[8] = {0.55f, 0.3f, 0.4f, 0.45f, 0.45f, 0.2f, 0.2f, 0.2f};
@@ -305,15 +301,57 @@ struct HatVoice {
     }
 };
 
+// ---------------------------------------------------------------- cencerros (carril 7)
+// 808 (style 0): el circuito, dos cuadradas de 540 y 800 Hz por un paso banda y doble caída (el de siempre, sin tocar).
+// 909 (1): la misma pareja sin aliasing, más brillante y por el «DAC» de 6 bits a 32 kHz de los hats 909, antes de la envolvente.
+// Game Boy (2): dos pulsos estrechos (12,5 % y 25 %) sin filtrar y el volumen en 16 escalones, como el canal de pulso.
+// Experimental (3): dos senos puros con un clic resonante encima (Snap = cuánto clic).
+// En todos, Snap mueve dónde acaba el golpe y empieza la cola (a 0,5, como el 808 original).
+struct CowbellVoice {
+    float sr = 48000, ph1 = 0, ph2 = 0, f1 = 540, f2 = 800, e = 0, k1 = 0, k2 = 0, gain = 0, thr = 0.4f, shPh = 0, shV = 0, clk = 0; int style = 0; bool on = false; BQ bp, bp2, dc;
+    void trigger(float g, float tune, float decay, float tone, int st = 0, float snap = 0.5f) {
+        on = true; e = 1; gain = g; style = st; f1 = 540.0f * semi(tune); f2 = 800.0f * semi(tune); ph1 = ph2 = 0; shPh = shV = 0;
+        thr = 0.15f + 0.5f * std::clamp(snap, 0.0f, 1.0f);
+        k1 = std::exp(-1.0f / ((st == 1 ? 0.008f : 0.012f) * sr)); k2 = std::exp(-1.0f / ((st == 1 ? 0.05f + decay * 0.45f : 0.06f + decay * 0.5f) * sr));
+        bp.set(2, (st == 1 ? 2000.0f : 1500.0f) * std::exp2(tone * 1.6f), st == 1 ? 1.0f : 1.2f, sr);
+        dc.set(1, 120.0f, 0.7f, sr); bp2.set(2, 3200.0f * semi(tune), 8.0f, sr); clk = st == 3 ? 40.0f * snap : 0.0f;
+    }
+    bool active() const { return on; }
+    float process() {
+        if (!on) return 0.0f;
+        const float i1 = f1 / sr, i2 = f2 / sr;
+        ph1 += i1; if (ph1 >= 1) ph1 -= 1; ph2 += i2; if (ph2 >= 1) ph2 -= 1;
+        float y;
+        switch (style) {
+        case 1: {
+            y = bp.process(0.5f * (blepPulse(ph1, i1, 0.5f) + blepPulse(ph2, i2, 0.5f)));
+            shPh += 32000.0f / sr; if (shPh >= 1.0f) { shPh -= 1.0f; shV = std::round(std::clamp(y * 0.5f, -1.0f, 1.0f) * 31.0f) / 31.0f * 2.0f; }
+            y = shV * e; break; }
+        case 2: {
+            const float x = (ph1 < 0.125f ? 0.5f : -0.07f) + (ph2 < 0.25f ? 0.5f : -0.17f);
+            y = dc.process(x) * (std::floor(e * 15.0f + 0.5f) / 15.0f); break; }
+        case 3: {
+            float c = 0; if (clk > 0) { c = bp2.process(clk); clk = 0; } else c = bp2.process(0.0f);
+            y = (0.5f * fsin(ph1) + 0.5f * fsin(ph2)) * e + c * std::min(1.0f, e * 2.0f); break; }
+        default: {
+            const float x = (ph1 < 0.5f ? 0.5f : -0.5f) + (ph2 < 0.5f ? 0.5f : -0.5f);
+            y = bp.process(x) * e; break; }
+        }
+        e *= e > thr ? k1 : k2;
+        if (e < 1e-4f) on = false;
+        return y * gain * 1.6f;
+    }
+};
+
 // ---------------------------------------------------------------- kit FM al estilo Model:Cycles
 // Cada sonido es una «máquina» FM (bombo, caja, metal, perc, clap) con cuatro macros:
 //   Color (brillo: cantidad de FM), Shape (carácter: relación del modulador / balance), Sweep (barrido) y Contour (forma).
 // Cada macro mueve varios parámetros internos a la vez, como en el Cycles.
-enum CycMachine { CY_KICK = 0, CY_SNARE, CY_METAL, CY_PERC, CY_CLAP };
+enum CycMachine { CY_KICK = 0, CY_SNARE, CY_METAL, CY_PERC, CY_CLAP, CY_COW };
 struct CycVoice {
     float sr = 48000; bool on = false; int m = CY_KICK;
     float f = 50, ratio = 1, idx = 0, fb = 0, pDepth = 0, phC = 0, phM = 0, phC2 = 0, phM2 = 0, prev = 0;
-    float eA = 0, kA = 0, eP = 0, kP = 0, eI = 0, kI = 0, eN = 0, kN = 0, nMix = 0, gain = 0, hold = 0, holdT = 0, t = 0, burstGap = 0.01f; int bursts = 0, nb = 0; float nextB = 0;
+    float kA1 = 0, eA = 0, kA = 0, eP = 0, kP = 0, eI = 0, kI = 0, eN = 0, kN = 0, nMix = 0, gain = 0, hold = 0, holdT = 0, t = 0, burstGap = 0.01f; int bursts = 0, nb = 0; float nextB = 0;
     BQ nbp, nhp, mhp, swf; Noise nz; float swDepth = 0, eS = 0, kS = 0, swBase = 0;
     static float kf(float tau, float sr) { return std::exp(-1.0f / (std::max(tau, 0.0004f) * sr)); }
     // FM = cantidad, Ratio = relación del modulador, Sweep = barrido, FM decay = lo que dura la FM, Noise = ruido.
@@ -340,6 +378,11 @@ struct CycVoice {
             holdT = 0;
             kA = kf(0.012f + d2 * 1.2f, sr);
             swDepth = sweep; kS = kf(0.08f, sr); swBase = 5000.0f; mhp.set(1, swBase, 0.7f, sr); nMix = hiN; kN = kf(0.012f + d2 * 1.2f, sr); nhp.set(1, 7000.0f, 0.7f, sr); break;
+        case CY_COW:   // cencerro: dos portadoras a 1 : 1,47 (como las cuadradas del 808), cada una con su FM; doble caída
+            ratio = std::max(0.5f, 1.0f + (shape - 0.4f) * 2.5f); idx = color * 3.0f; fb = 0.1f + color * 0.2f;
+            pDepth = sweep * 0.4f; kP = kf(0.01f, sr); kI = kf(0.01f + contour * 0.1f, sr); holdT = 0;
+            kA1 = kf(0.012f, sr); kA = kf(0.06f + d2 * 0.5f, sr);
+            swDepth = 0; swBase = 350.0f; mhp.set(1, swBase, 0.7f, sr); nMix = hiN * 0.3f; kN = kf(0.01f, sr); nhp.set(1, 3000.0f, 0.7f, sr); break;
         case CY_PERC:
             ratio = 0.5f + shape * 6.5f; idx = color * 5.0f; fb = 0.05f;
             pDepth = sweep * 2.0f; kP = kf(0.01f + sweep * 0.04f, sr); kI = kf(0.005f + contour * 0.3f, sr);
@@ -367,9 +410,9 @@ struct CycVoice {
         }
         const float fc = f * std::exp2(pDepth * eP);
         eP *= kP;
-        if (m == CY_METAL) {
-            // dos parejas FM inarmónicas, como un platillo
-            phM += fc * ratio * dt; phM -= std::floor(phM); phM2 += fc * 1.47f * ratio * 1.13f * dt; phM2 -= std::floor(phM2);
+        if (m == CY_METAL || m == CY_COW) {
+            // dos parejas FM inarmónicas, como un platillo (o, con el modulador cerca de la portadora, un cencerro)
+            phM += fc * ratio * dt; phM -= std::floor(phM); phM2 += fc * 1.47f * ratio * (m == CY_COW ? 1.0f : 1.13f) * dt; phM2 -= std::floor(phM2);
             const float mI = idx * (0.3f + 0.7f * eI); eI *= kI;
             const float mo = fsin(phM + fb * prev), mo2 = fsin(phM2);
             prev = mo;
@@ -379,7 +422,7 @@ struct CycVoice {
             eS *= kS;
             x = mhp.process(x);
             if (nMix > 0) { x += nhp.process(nz.next()) * nMix * eN; eN *= kN; }
-            if (hold < holdT) hold += dt; else eA *= kA;
+            if (hold < holdT) hold += dt; else eA *= m == CY_COW && eA > 0.4f ? kA1 : kA;
             out = x * eA * 0.8f;
         } else {
             phM += fc * ratio * dt; phM -= std::floor(phM);
@@ -397,10 +440,10 @@ struct CycVoice {
     }
 };
 inline const int kLaneOut[8] = {0, 1, 1, 2, 2, 2, 2, 2};
-// Igualación medida con --niveles: dB por kit y sonido (bombo, caja, clap, tom alto, tom bajo, HH cerrado, HH abierto, metal,
+// Igualación medida con --niveles: dB por kit y sonido (bombo, caja, clap, tom alto, tom bajo, HH cerrado, HH abierto, cencerro,
 // y el perc antiguo, solo para los sonidos de serie del sampler)
 inline float kitTrim(int kit, int l) {
-    static const float D[6][9] = {{1.9f, -2.4f, 0.0f, -2.8f, -2.3f, -0.6f, -3.1f, -5.3f, -0.5f}, {1.6f, -1.0f, -1.9f, 1.1f, 0.7f, 1.1f, 0.8f, 1.5f, 1.5f}, {-3.2f, -0.1f, -2.6f, -6.4f, -6.3f, -3.9f, -4.1f, -5.5f, -13.0f}, {-9.3f, -10.8f, -8.5f, -11.0f, -11.0f, -9.0f, -10.9f, -14.3f, -14.5f}, {3.8f, 11.2f, 5.1f, -1.7f, -1.9f, -1.3f, 6.0f, -10.4f, 3.7f}, {-7.0f, -2.6f, 0.0f, -7.7f, -7.7f, -1.3f, -4.6f, -10.1f, -7.7f}};   // DRM: igualada al 909 (los dos DRUM como toms; el MULTI, como el rim de antes)
+    static const float D[6][9] = {{1.9f, -2.4f, 0.0f, -2.8f, -2.3f, -0.6f, -3.1f, -0.5f, -0.5f}, {1.6f, -1.0f, -1.9f, 1.1f, 0.7f, 1.1f, 0.8f, 0.0f, 1.5f}, {-3.2f, -0.1f, -2.6f, -6.4f, -6.3f, -3.9f, -4.1f, 4.0f, -13.0f}, {-9.3f, -10.8f, -8.5f, -11.0f, -11.0f, -9.0f, -10.9f, -8.5f, -14.5f}, {3.8f, 11.2f, 5.1f, -1.7f, -1.9f, -1.3f, 6.0f, -4.2f, 3.7f}, {-7.0f, -2.6f, 0.0f, -7.7f, -7.7f, -1.3f, -4.6f, -10.1f, -7.7f}};   // DRM: igualada al 909 (los dos DRUM como toms; el MULTI, como el rim de antes)
     // Punto de partida con los Level al 75 % (mezcla de Jorge, 13-11-2026): 808 con su equilibrio entre sonidos
     // (el perc subido, lo tenía demasiado bajo; el clap, +1,7 dB en la mezcla rehecha); los demás kits suenan como antes con Level 0,8 (la caja, 0,52)
     static const float M[2][9] = {{0.56f, 0.56f, 4.18f, 2.5f, 2.5f, 1.39f, 0.6f, 2.5f, 2.5f}, {0.56f, -3.18f, 0.56f, 0.56f, 0.56f, 0.56f, 0.56f, 0.56f, 0.56f}};
@@ -426,7 +469,7 @@ struct SmpVoice {
 
 class DrumMachine {
 public:
-    std::atomic<const DrumSmp*> smp909[8] = {};   // HH cerrado (5), HH abierto (6), ride (7, el metal): si hay, la 909 los usa
+    std::atomic<const DrumSmp*> smp909[8] = {};   // HH cerrado (5) y HH abierto (6): si hay, la 909 los usa
     bool oldPerc = false;   // solo para los sonidos de serie del sampler: el carril 7 toca el perc de antes (Game Boy y Experimental)
     int kit = KIT_P808;
     std::array<DrumLane, 8> lane;
@@ -439,7 +482,7 @@ public:
         for (int i = 0; i < 8; ++i) { auto& L = lane[static_cast<size_t>(i)]; L.note = N[i]; L.out = kLaneOut[i];
             L.color = kCycColor[i]; L.shape = kCycShape[i]; L.sweep = 0.5f; L.contour = kCycContour[i]; }
     }
-    void prepare(float sr) { sr_ = sr; pgK_ = 1.0f - std::exp(-1.0f / (0.001f * sr)); pofK_ = 1.0f / (0.004f * sr); for (auto* c : dch_) c->prepare(sr); for (auto& v : v_) v.prepare(sr); for (auto& c : cy_) c.sr = sr; for (auto& c : cl_) c.sr = sr; for (auto& h : ht_) h.sr = sr; }
+    void prepare(float sr) { sr_ = sr; pgK_ = 1.0f - std::exp(-1.0f / (0.001f * sr)); pofK_ = 1.0f / (0.004f * sr); for (auto* c : dch_) c->prepare(sr); for (auto& v : v_) v.prepare(sr); for (auto& c : cy_) c.sr = sr; for (auto& c : cl_) c.sr = sr; for (auto& c : cb_) c.sr = sr; for (auto& h : ht_) h.sr = sr; }
     // devuelve el carril que suena con esa nota (o -1)
     int noteOn(int note, int vel) {
         for (int l = 0; l < 8; ++l) if (lane[static_cast<size_t>(l)].note == note) { hit(l, vel); return l; }
@@ -451,7 +494,7 @@ public:
         return -1;
     }
     // kit DRM: sonido → canal de la DRM1 (Kick, Snare, Clap, tom alto = DRUM 2, tom bajo = DRUM 1, HH cerrado = HI HAT 1,
-    // HH abierto = HI HAT 2, metal = MULTI) y sus 7 mandos en el orden del panel
+    // HH abierto = HI HAT 2, cencerro = MULTI, que de fábrica ya da la pareja 1 : 1,48 del cencerro) y sus 7 mandos en el orden del panel
     void drmApply(int l) {
         const DrumLane E = eff(l); const float* q = E.k;
         switch (l) {
@@ -485,6 +528,7 @@ public:
         if (l == 5) { v_[6].choke(); pchoke_ = true; cy_[6].on = false; ht_[6].choke(); sv_[6].choke(sr_); }   // el HH cerrado corta el abierto
         if (kit == KIT_P808 || kit == KIT_P909) { hitPlaits(l, L, v01, vs, g); return; }
         if (kit == KIT_CYC) { hitCycles(l, L, v01, vs, g); return; }
+        if (l == 7 && !oldPerc) { cb_[7].trigger(g * 0.7f, L.tune, L.decay, L.tone, kit == KIT_GB ? 2 : 3, L.snap); return; }   // cencerro chip o experimental
         DrumRecipe r = drumRecipe(kit, oldPerc && l == 7 ? 8 : l, L.tune, L.decay, 0.5f);
         // barrido: escala la caída de tono (o la añade si el sonido no la tiene)
         // barrido: 0 = sin caída de tono, 0,5 = como viene el kit, 1 = caída mucho mayor y más larga.
@@ -533,6 +577,7 @@ public:
             if (plife_[l] > 0) { any = true; renderPlaits(l, o, n); }
             if (cy_[l].active()) { any = true; for (int i = 0; i < n; ++i) o[i] += cy_[l].process(); }
             if (ht_[l].active()) { any = true; for (int i = 0; i < n; ++i) o[i] += ht_[l].process(); }
+            if (cb_[l].active()) { any = true; for (int i = 0; i < n; ++i) o[i] += cb_[l].process(); }
             if (cl_[l].active()) { any = true; for (int i = 0; i < n; ++i) o[i] += cl_[l].process(); }
             if (sv_[l].on) { any = true; for (int i = 0; i < n; ++i) o[i] += sv_[l].process(); }
             if (kit == KIT_DRM1 && (dch_[l]->active() || l == 3 || l == 4)) {   // los DRUM siguen moviendo su LFO aunque callen (como la DRM)
@@ -603,20 +648,20 @@ private:
             case 4: return {k9 ? pd::BD909 : pd::BD808, k9 ? 140.0f : 125.0f, 0.8f, k9 ? 0.9f : 1.8f};      // tom bajo
             case 5: return {k9 ? pd::HH909 : pd::HH808, k9 ? 260.0f : 205.0f, 0.45f, k9 ? 0.63f : 0.8f};    // HH cerrado
             case 6: return {k9 ? pd::HH909 : pd::HH808, k9 ? 260.0f : 205.0f, 1.0f, k9 ? 0.63f : 0.8f};     // HH abierto
-            case 7: return {k9 ? pd::HH909 : pd::HH808, k9 ? 380.0f : 300.0f, 1.0f, 0.56f};                 // metal (voz propia, ver hitPlaits)
+            case 7: return {k9 ? pd::HH909 : pd::HH808, k9 ? 380.0f : 300.0f, 1.0f, 0.56f};                 // cencerro (voz propia, ver hitPlaits)
             default: return {pd::SD808, 1000.0f, 1.0f, 1.0f};                                  // clap: aparte
         }
     }
     void hitPlaits(int l, const DrumLane& L, float v01, float vs, float g) {
         const bool k9 = kit == KIT_P909;
         if (l == 2) { cl_[l].trigger(g * (k9 ? 0.63f : 1.33f), L.decay, L.tone, L.snap, k9 ? L.sweep : 0.5f, k9, L.tune, !k9); return; }
-        if (l == 5 || l == 6 || l == 7) {   // hats y metal con voz propia: Decay es tiempo real. Metal: en la 909 el ride; en la 808 el
-            // platillo, con las mismas seis cuadradas que sus hats y las bandas más abajo
-            const float d2 = L.decay * L.decay, tau = l == 5 ? 0.005f + d2 * 0.07f : l == 6 ? 0.03f + d2 * 0.5f : 0.2f + d2 * 3.0f;
+        if (l == 7) { cb_[l].trigger(g * 0.7f, L.tune, L.decay, L.tone, k9 ? 1 : 0, L.snap); return; }   // cencerro
+        if (l == 5 || l == 6) {   // hats con voz propia: Decay es tiempo real
+            const float d2 = L.decay * L.decay, tau = l == 5 ? 0.005f + d2 * 0.07f : 0.03f + d2 * 0.5f;
             if (k9) if (const DrumSmp* s = smp909[l].load(std::memory_order_acquire)) {   // tu muestra: Pitch y Decay como siempre (Decay alto = la muestra entera)
                 sv_[l].trigger(s, g * (0.6f + 0.4f * std::clamp((1.0f - vs) * 0.6f + vs * v01, 0.0f, 1.0f)), semi(L.tune), L.decay > 0.95f ? 1e4f : tau * 3.0f, sr_); return;
             }
-            ht_[l].trigger(k9, g * (l == 7 ? 0.8f : 1.0f), std::clamp((1.0f - vs) * 0.6f + vs * v01, 0.0f, 1.0f), semi(L.tune) * (l == 7 && k9 ? 1.3f : 1.0f), tau, L.tone, L.snap, k9 ? L.sweep : 0.5f, l == 7 ? (k9 ? 0.8f : 0.7f) : 1.0f);
+            ht_[l].trigger(k9, g, std::clamp((1.0f - vs) * 0.6f + vs * v01, 0.0f, 1.0f), semi(L.tune), tau, L.tone, L.snap, L.sweep, 1.0f);
             return;
         }
         const PSpec ps = plaitsSpec(kit, l);
@@ -674,8 +719,8 @@ private:
     }
     // ---- FM al estilo Model:Cycles
     void hitCycles(int l, const DrumLane& L, float v01, float vs, float g) {
-        static const int M[8] = {CY_KICK, CY_SNARE, CY_CLAP, CY_KICK, CY_KICK, CY_METAL, CY_METAL, CY_METAL};
-        static const float F[8] = {52, 190, 1000, 165, 110, 420, 420, 330};   // metal: más grave que los hats, como un ride
+        static const int M[8] = {CY_KICK, CY_SNARE, CY_CLAP, CY_KICK, CY_KICK, CY_METAL, CY_METAL, CY_COW};
+        static const float F[8] = {52, 190, 1000, 165, 110, 420, 420, 540};   // cencerro: 540 Hz, como el 808
         static const float DM[8] = {1.0f, 1.0f, 1.0f, 0.85f, 0.9f, 0.4f, 1.0f, 1.0f};
         // velocidad: más fuerte = más brillo (Color) además de más volumen
         const float col = std::clamp(L.color * (1.0f - vs * 0.5f * (1.0f - v01)), 0.0f, 1.0f);
@@ -686,7 +731,7 @@ private:
     pd::Drum pv_[8], pv2_[8]; struct PZ { float hz = 50, tn = 0.5f, dec = 0.5f, a = 0.5f, b = 0.5f; } pz_[8], poz_[8]; int pc_[8] = {}; bool po_[8] = {}; float pof_[8] = {}, poG_[8] = {}, pofK_ = 0.005f;
     pd::Drum& pvc(int l, bool old = false) { return (pc_[l] ^ (old ? 1 : 0)) ? pv2_[l] : pv_[l]; }
     float pg_[8] = {}, pgT_[8] = {}, ppk_[8] = {}, pgK_ = 0.02f, pa_[8] = {1, 1, 1, 1, 1, 1, 1, 1}, paInc_[8] = {}; int plife_[8] = {}; bool pchoke_ = false, pchoke6_ = false; float pcg_ = 1.0f;
-    CycVoice cy_[8]; ClapVoice cl_[8]; HatVoice ht_[8]; SmpVoice sv_[8];
+    CycVoice cy_[8]; ClapVoice cl_[8]; CowbellVoice cb_[8]; HatVoice ht_[8]; SmpVoice sv_[8];
     drm1::Kick dKick_; drm1::Snare dSnare_; drm1::Clap dClap_; drm1::Multi dMulti_; drm1::Drum dDrum1_, dDrum2_; drm1::HiHat dHH1_, dHH2_;
     drm1::Channel* dch_[8] = {&dKick_, &dSnare_, &dClap_, &dDrum2_, &dDrum1_, &dHH1_, &dHH2_, &dMulti_};
 };

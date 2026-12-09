@@ -12,7 +12,7 @@ SINTES (cada secuenciador del Oxi en el canal MIDI de su pista: T2 = 2, T3 = 3, 
   Preset (CC 4): 0 a 7 = presets 1 a 8
 
 BATERÍA (canal 10)
-  Sonidos (columnas): Kick, Snare, HH closed, HH open, Clap, Hi tom, Low tom, Metal
+  Sonidos (columnas): Kick, Snare, HH closed, HH open, Clap, Hi tom, Low tom, Cowbell
   Freon Drums       808 y 909     Kit (CC 3): 0 808 · 1 909 · 2 FM · 3 Chip · 4 Experimental
   Freon Drums FM    kit FM
   Freon Drums Chip  Chip y Experimental
