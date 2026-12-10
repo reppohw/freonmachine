@@ -1124,6 +1124,8 @@ struct Control {
                 {0.4f, 0.63f, 0.5f, 0.3f, 0.61f, 0.0f, 0.3f}};
             for (int j = 0; j < 7; ++j) st[L + "k" + std::to_string(j)] = kDrm[l][j];
         }
+        for (int kit = 0; kit < kKitsUi; ++kit) for (int l = 0; l < 8; ++l) for (int fi = 0; fi < kNLane; ++fi)   // lo de cada kit, guardado aparte
+            if (kitOwn(fi)) st[dkKey(kit, l, fi)] = st["d.l" + std::to_string(l) + "." + kLaneKeys[fi]];
         st["sub.ch"] = 9; st["sub.on"] = 1; st["sub.oct"] = -2; st["sub.tone"] = 0.2f; st["sub.glide"] = 0.03f; st["sub.vol"] = 0.75f; st["sub.mode"] = 1; st["sub.src"] = 1;
         // canales
         for (int i = 0; i < NCH; ++i) { Strip s; for (int p = 0; p < SP_COUNT; ++p) st["c" + std::to_string(i) + "." + kSP[p]] = s.p[p]; }
@@ -1139,7 +1141,12 @@ struct Control {
         }
         for (int i = 0; i < MP_COUNT; ++i) st[std::string("m.") + kMP[i]] = kMpDef[i];
     }
-    static constexpr float kStateVer = 22;
+    static constexpr float kStateVer = 23;
+    // Cada kit recuerda sus ajustes de cada sonido (10-12-2026): se edita siempre en d.lN.*; al cambiar de kit, lo del kit que se deja
+    // se guarda en dk.<kit>.lN.* y se trae lo del nuevo. Las notas MIDI y el canal de mezcla son de la batería, no del kit
+    static constexpr int kKitsUi = 6;
+    static bool kitOwn(int fi) { const std::string f = kLaneKeys[fi]; return f != "note" && f != "out" && f != "mute"; }
+    static std::string dkKey(int kit, int l, int fi) { return "dk." + std::to_string(kit) + ".l" + std::to_string(l) + "." + kLaneKeys[fi]; }
     // Volume (actúa al cuadrado) → dB respecto al 75 %
     static float volToPg(float v) { return 40.0f * std::log10(std::max(v, 0.01f) / 0.75f); }
     static std::string presetKey(int e, int s) { return std::string("pre.") + kEng[e].key + "." + std::to_string(s) + "."; }
@@ -1177,9 +1184,9 @@ struct Control {
             }
             return true;
         }
-        if (k.rfind("d.l", 0) == 0) {
+        if (k.rfind("d.l", 0) == 0 || (k.rfind("dk.", 0) == 0 && k.size() > 9)) {
             if (k.size() < 6) return true;   // clave rota de un archivo dañado
-            const std::string f = k.substr(5);
+            const std::string f = k[1] == 'k' ? k.substr(9) : k.substr(5);
             static const std::map<std::string, std::pair<float, float>> R = {{"tune", {-12, 12}}, {"filt", {-1, 1}}, {"pan", {-1, 1}}, {"note", {0, 127}}, {"out", {0, 2}}};
             const auto it = R.find(f); if (it != R.end()) { lo = it->second.first; hi = it->second.second; } else { lo = 0; hi = 1; }
             return true;
@@ -1383,6 +1390,10 @@ struct Control {
         if (ver > 0 && ver < 22) for (int e = 0; e < E_COUNT; ++e) for (int sl = 0; sl < 8; ++sl) {   // de fábrica: con la igualación a oído
             const std::string P = presetKey(e, sl); if (st[P + "user"] >= 0.5f) continue;
             if (const auto d = defs.find(P + "pg"); d != defs.end()) st[P + "pg"] = d->second;
+        }
+        if (ver > 0 && ver < 23) {   // 10-12-2026: cada kit guarda lo suyo; lo que había es del kit que estaba puesto (los demás, de fábrica)
+            const int kit = static_cast<int>(st["d.kit"]);
+            if (kit >= 0 && kit < kKitsUi) for (int l = 0; l < 8; ++l) for (int fi = 0; fi < kNLane; ++fi) if (kitOwn(fi)) st[dkKey(kit, l, fi)] = st["d.l" + std::to_string(l) + "." + kLaneKeys[fi]];
         }
         if (ver < 12) for (int f = 0; f < NSEND; ++f) {   // envíos con knobs nuevos: valores de partida
             const std::string F = "fx" + std::to_string(f) + "."; const int t = std::clamp(static_cast<int>(st[F + "type"]), 0, FX_COUNT - 1);
@@ -2066,7 +2077,14 @@ struct Control {
     void set(const std::string& k, float v, int from) {
         if (k == "ver" || !st.count(k) || !valid(k, v)) return;
         const float old = st[k];
+        const int kitOld = static_cast<int>(st["d.kit"]);
+        if (k == "d.kit" && static_cast<int>(v) != kitOld && kitOld >= 0 && kitOld < kKitsUi)   // lo del kit que se deja, guardado
+            for (int l = 0; l < 8; ++l) for (int fi = 0; fi < kNLane; ++fi) if (kitOwn(fi)) st[dkKey(kitOld, l, fi)] = st["d.l" + std::to_string(l) + "." + kLaneKeys[fi]];
         st[k] = v; Cmd c; if (toCmd(k, v, c)) au.cmds.push(c);
+        if (k == "d.kit" && static_cast<int>(v) != kitOld && static_cast<int>(v) >= 0 && static_cast<int>(v) < kKitsUi)   // y lo del nuevo
+            for (int l = 0; l < 8; ++l) for (int fi = 0; fi < kNLane; ++fi) if (kitOwn(fi)) {
+                const auto it = st.find(dkKey(static_cast<int>(v), l, fi)); if (it != st.end()) set("d.l" + std::to_string(l) + "." + kLaneKeys[fi], it->second, -1);
+            }
         if (k == "d.kit" && static_cast<int>(v) == 1) drum909Load();
         if (k == "brk.0") brkCuts();   // otros compases: otros cortes
         dirty = true; dirtyAt = std::chrono::steady_clock::now();
