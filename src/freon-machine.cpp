@@ -401,7 +401,7 @@ struct Audio {
     void apply(const Cmd& c) {
         switch (c.k) {
             case K_ENGP: if (c.a >= 1 && c.a < NT && c.b >= 0 && c.b < E_COUNT && std::isfinite(c.v)) { const auto& E = kEng[c.b]; mel[c.a].set(c.b, c.c, c.c >= 0 && c.c < E.np ? std::clamp(c.v, E.p[c.c].min, E.p[c.c].max) : std::clamp(c.v, 0.0f, 1.0f)); } break;
-            case K_PTL: if (c.a >= 1 && c.a < NT && std::isfinite(c.v)) st[CH_T0 + c.a - 1].presG = std::clamp(c.v, 0.25f, 4.0f); break;
+            case K_PTL: if (c.a >= 1 && c.a < NT && std::isfinite(c.v)) st[CH_T0 + c.a - 1].presG = std::clamp(c.v, 0.001f, 1000.0f); break;   // ±60 dB
             case K_ENG: if (c.a >= 1 && c.a < NT) { mel[c.a].select(static_cast<int>(c.v)); held[c.a].clear(); st[CH_T0 + c.a - 1].baseG = chBaseGain(CH_T0 + c.a - 1, static_cast<int>(c.v)); } break;
             case K_CHN: if (c.a >= 0 && c.a < NT) ch[c.a] = static_cast<int>(c.v); break;
             case K_STRIP: if (c.a >= 0 && c.a < NCH && c.b >= 0 && c.b < SP_COUNT) st[c.a].set(c.b, c.v); break;
@@ -1069,6 +1069,7 @@ struct Control {
             for (int e = 0; e < E_COUNT; ++e) {
                 for (int i = 0; i < kEng[e].np; ++i) st[T + "." + kEng[e].key + "." + std::to_string(i)] = kEng[e].p[i].def;
                 for (int i = 0; i < kEng[e].nb; ++i) st[T + "." + kEng[e].key + "." + std::to_string(kBtn0 + i)] = kEng[e].b[i].def ? 1.0f : 0.0f;
+                st[T + ".pg." + kEng[e].key] = 0;   // ganancia interna de la pista con ese motor (dB): el volumen propio del preset
             }
         }
         // presets: 8 huecos por motor; los de fábrica parten de los valores por defecto
@@ -1080,6 +1081,8 @@ struct Control {
                 st[P + "on"] = on ? 1.0f : 0.0f; st[P + "user"] = 0; ss[P + "name"] = "";   // nombre propio (vacío = el de fábrica o «User N»)
                 for (int i : engIdx(e)) st[P + std::to_string(i)] = i < kBtn0 ? kEng[e].p[i].def : (kEng[e].b[i - kBtn0].def ? 1.0f : 0.0f);
                 if (on) for (auto& [i, v] : fp[static_cast<size_t>(s)].v) st[P + std::to_string(i)] = v;
+                // el volumen propio de cada preset va por dentro (dB) y su Volume se queda en el 75 % (10-12-2026)
+                st[P + "pg"] = 0; if (const int vi = kEngVol[e]; vi >= 0) { st[P + "pg"] = volToPg(st[P + std::to_string(vi)]); st[P + std::to_string(vi)] = 0.75f; }
             }
         }
         st["ver"] = kStateVer;
@@ -1126,7 +1129,9 @@ struct Control {
         }
         for (int i = 0; i < MP_COUNT; ++i) st[std::string("m.") + kMP[i]] = kMpDef[i];
     }
-    static constexpr float kStateVer = 20;
+    static constexpr float kStateVer = 21;
+    // Volume (actúa al cuadrado) → dB respecto al 75 %
+    static float volToPg(float v) { return 40.0f * std::log10(std::max(v, 0.01f) / 0.75f); }
     static std::string ptlKey(int e, int s) { return std::string("ptl.") + kEng[e].key + "." + std::to_string(s); }
     static std::string presetKey(int e, int s) { return std::string("pre.") + kEng[e].key + "." + std::to_string(s) + "."; }
     static std::vector<int> engIdx(int e) { std::vector<int> v; for (int i = 0; i < kEng[e].np; ++i) v.push_back(i); for (int i = 0; i < kEng[e].nb; ++i) v.push_back(kBtn0 + i); return v; }
@@ -1149,7 +1154,8 @@ struct Control {
     // Rango válido de cada clave numérica (para no aceptar valores imposibles de la red, del MIDI o de un archivo dañado)
     bool rangeOf(const std::string& k, float& lo, float& hi) const {
         lo = -1e9f; hi = 1e9f;
-        if (k.rfind("ptl.", 0) == 0) { lo = -12; hi = 12; return true; }
+        if (k.rfind("ptl.", 0) == 0) { lo = -24; hi = 24; return true; }
+        if ((k.size() > 6 && k[0] == 't' && k.compare(2, 4, ".pg.") == 0) || (k.rfind("pre.", 0) == 0 && k.size() > 3 && k.compare(k.size() - 3, 3, ".pg") == 0)) { lo = -40; hi = 40; return true; }
         if (k.size() > 3 && k[0] == 't' && k[2] == '.') {
             const std::string f = k.substr(3);
             if (f == "ch") { lo = 0; hi = 16; return true; }
@@ -1345,6 +1351,20 @@ struct Control {
                 st[P + "level"] = std::clamp(nl, 0.0f, 1.0f); st[P + "drive"] = nd;
             }
         }
+        if (ver > 0 && ver < 21) {   // 10-12-2026: el Volume de cada motor vuelve al 75 % y lo que tenía de más o de menos va por dentro (t?.pg.*)
+            for (int e = 0; e < E_COUNT; ++e) {
+                const int vi = kEngVol[e]; if (vi < 0) continue; const std::string V = std::to_string(vi);
+                for (int t = 2; t <= NT; ++t) {
+                    const std::string T = "t" + std::to_string(t) + ".", vk = T + kEng[e].key + "." + V;
+                    st[T + "pg." + kEng[e].key] = std::clamp(volToPg(st[vk]), -40.0f, 40.0f); st[vk] = 0.75f;
+                }
+                for (int sl = 0; sl < 8; ++sl) {
+                    const std::string P = presetKey(e, sl);
+                    if (st[P + "user"] < 0.5f) { for (const auto& [dk, dv] : defs) if (dk.rfind(P, 0) == 0) st[dk] = dv; continue; }   // de fábrica: como vienen ahora
+                    st[P + "pg"] = std::clamp(volToPg(st[P + V]), -40.0f, 40.0f); st[P + V] = 0.75f;
+                }
+            }
+        }
         if (ver < 12) for (int f = 0; f < NSEND; ++f) {   // envíos con knobs nuevos: valores de partida
             const std::string F = "fx" + std::to_string(f) + "."; const int t = std::clamp(static_cast<int>(st[F + "type"]), 0, FX_COUNT - 1);
             if (t <= FX_PING) for (int i = 3; i < kFx[t].np; ++i) st[F + "p" + std::to_string(i)] = kFx[t].p[i].def;
@@ -1526,6 +1546,7 @@ struct Control {
         if (t < 1 || t >= NT) return;
         const int e = static_cast<int>(st["t" + std::to_string(t + 1) + ".eng"]);
         float db = 0; if (curPre_[t] >= 0 && curPreE_[t] == e) { const auto it = st.find(ptlKey(e, curPre_[t])); if (it != st.end()) db = it->second; }
+        if (e >= 0 && e < E_COUNT) { const auto it = st.find("t" + std::to_string(t + 1) + ".pg." + kEng[e].key); if (it != st.end()) db += it->second; }
         au.cmds.push({K_PTL, static_cast<int16_t>(t), 0, 0, std::pow(10.0f, db / 20.0f)});
     }
     void presetLoad(int t, int s, int from) {
@@ -1533,6 +1554,7 @@ struct Control {
         const int e = static_cast<int>(st["t" + std::to_string(t + 1) + ".eng"]);
         const std::string P = presetKey(e, s); if (st[P + "on"] < 0.5f) return;
         for (int i : engIdx(e)) set("t" + std::to_string(t + 1) + "." + kEng[e].key + "." + std::to_string(i), st[P + std::to_string(i)], -1);
+        if (const auto it = st.find(P + "pg"); it != st.end()) set("t" + std::to_string(t + 1) + ".pg." + kEng[e].key, it->second, -1);
         curPre_[t] = s; curPreE_[t] = e; ptlApply(t); srv.broadcast(precurMsg(t));
         (void)from;
     }
@@ -1541,6 +1563,7 @@ struct Control {
         const int e = static_cast<int>(st["t" + std::to_string(t + 1) + ".eng"]);
         const std::string P = presetKey(e, s);
         for (int i : engIdx(e)) set(P + std::to_string(i), st["t" + std::to_string(t + 1) + "." + kEng[e].key + "." + std::to_string(i)], -1);
+        set(P + "pg", st["t" + std::to_string(t + 1) + ".pg." + kEng[e].key], -1);
         set(P + "on", 1, -1); set(P + "user", 1, -1);
     }
     // Guardado seguro: se escribe aparte, se fuerza al disco y se cambia de golpe; la versión anterior queda como .bak
@@ -2046,7 +2069,7 @@ struct Control {
         if ((k.size() > 3 && (k.compare(k.size() - 3, 3, ".ch") == 0 || k.compare(k.size() - 4, 4, ".eng") == 0)) || k == "d.kit" || k == "samp.sel" || k == "midi.mixch" || k == "midi.fb") mapDirty = true;
         if (k == "midi.mixch") gMixCh = mixCh();
         if (k == "cb.amt") cbDirty = true;
-        if (k.rfind("ptl.", 0) == 0 || (k.size() == 6 && k[0] == 't' && k.compare(2, 4, ".eng") == 0)) for (int t = 1; t < NT; ++t) ptlApply(t);
+        if (k.rfind("ptl.", 0) == 0 || (k.size() == 6 && k[0] == 't' && k.compare(2, 4, ".eng") == 0) || (k.size() > 6 && k[0] == 't' && k.compare(2, 4, ".pg.") == 0)) for (int t = 1; t < NT; ++t) ptlApply(t);
         if (from != -1 && learn_ >= 0 && macroable(k)) learnTouch(k, old, v);
         else if (from != -1 && cbCur_ >= 0 && k.rfind("m.", 0) == 0) comboEdit(k, old, v);
     }
@@ -2058,6 +2081,7 @@ struct Control {
         for (auto& [k, v] : st) { Cmd c; if (toCmd(k, v, c)) au.cmds.push(c); }
         for (int pad = 0; pad < kPads; ++pad) assignPad(pad);
         assignBreak(false);
+        for (int t = 1; t < NT; ++t) ptlApply(t);   // ganancia interna de cada pista (volumen del preset) y Preset level
     }
 
     // --- visuales: a las pantallas que han pedido «vis 1», 60 análisis por segundo del máster con los golpes y el reloj

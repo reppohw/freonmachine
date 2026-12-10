@@ -654,7 +654,7 @@ function buildInst() {
       rn.setAttribute("aria-pressed", String(ui.renaming === ti)); pre.append(rn);
       // Preset level (temporal): iguala a oído el preset cargado con la mezcla del Home; cada preset recuerda el suyo
       { const lp = ui.lastPre[ti], sl = lp && +lp.split(".")[0] === ei ? +lp.split(".")[1] : -1, w = el("div", { class: "ptl" });
-        if (sl >= 0) kn(w, `ptl.${e.key}.${sl}`, "Preset level", -12, 12, 0.5, (v) => `${v > 0 ? "+" : ""}${(+v).toFixed(1)} dB`, 0);
+        if (sl >= 0) kn(w, `ptl.${e.key}.${sl}`, "Preset level", -24, 24, 0.5, (v) => `${v > 0 ? "+" : ""}${(+v).toFixed(1)} dB`, 0);
         else w.append(el("span", { class: "hint" }, "Preset level: load a preset first"));
         pre.append(w); }
       // en el mismo orden que en la controladora: capa de 16 knobs (dos filas de 8, CC 16–31), segunda página (CC 40…) y botones (CC 102…)
