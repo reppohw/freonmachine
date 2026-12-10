@@ -97,7 +97,7 @@ const char* kChNames[NCH] = {"Kick", "Snare", "Drums rest", "Sub", "Track 1", "T
 // Punto de partida (mezcla de Jorge, 13-11-2026, rehecha la misma noche): con los knobs de volumen al 75 %, los faders
 // a 0 dB y los Gain a 0 suena su mezcla. Lo que ponían el Gain y el fader de cada canal va aquí, por dentro.
 // Los instrumentos del directo (granular, sampler, breaks, voz) y las entradas, sin tocar por ahora.
-constexpr float kChBaseDb[NCH] = {-8.5f, -7.5f, -16.5f, -6.3f, -3.0f, -3.0f, -3.0f, 0, 0, 0, 0, 0, 0, 0, 0};
+constexpr float kChBaseDb[NCH] = {-8.5f, -7.5f, -20.5f, -6.3f, -3.0f, -3.0f, -3.0f, 0, 0, 0, 0, 0, 0, 0, 0};
 // y cada motor en cada pista (dB). Las pistas 2-4 con lo que tocaban en la mezcla (Juno +5,5 dB de Gain, 303 +2,5,
 // Moog +8,5, sobre su Volume de antes); el resto de motores, con su Volume de antes (0,8, o el ajustado a oído el 7-11-2026).
 // El Volume actúa al cuadrado: 40·log10(valor / 0,75)
@@ -258,6 +258,7 @@ struct Audio {
     static void srcTask(void* u, int i) { static_cast<Audio*>(u)->renderSource(i); }
     static void sendTask(void* u, int i) { static_cast<Audio*>(u)->renderSend(i); }
     float lanes[8][BLK], tmpL[BLK], tmpR[BLK], mono[BLK];
+    float dLvP[8] = {-1, -1, -1, -1, -1, -1, -1, -1};   // Level de cada sonido de la batería en el bloque anterior
     BusComp gcomp[NGRP]; float gCrushP[NGRP] = {};   // Crush de cada grupo: compresión en paralelo de lo que entra en él
     float busL[NBUS][BLK], busR[NBUS][BLK], sendL[NSEND][BLK], sendR[NSEND][BLK], cueL[BLK], cueR[BLK];
     float dryL[BLK], dryR[BLK];   // la voz (Jorge, 9-12-2026): entra en el máster después de sus efectos (sin filtro, drive, repeat, gater…), antes del compresor, el volumen y el limitador
@@ -546,6 +547,11 @@ struct Audio {
             // Drive por sonido: saturación suave que añade armónicos (el bombo se oye también en altavoces pequeños).
             // El pico de un golpe a −6 dBFS se queda donde estaba; lo que sube es la densidad
             if (L.drive > 0.001f) { const float g = 1.0f + 9.0f * L.drive, nrm = 0.5f / std::tanh(g * 0.5f); float* x = lanes[l]; for (int i = 0; i < k; ++i) x[i] = std::tanh(g * x[i]) * nrm; }
+            {   // Level, después del drive, con rampa (sin clics al moverlo)
+                const float g1 = drums.outGain(l), g0 = dLvP[l] < 0 ? g1 : dLvP[l]; dLvP[l] = g1; float* x = lanes[l];
+                if (g0 == g1) { for (int i = 0; i < k; ++i) x[i] *= g1; }
+                else { const float dg = (g1 - g0) / static_cast<float>(k); for (int i = 0; i < k; ++i) x[i] *= g0 + dg * static_cast<float>(i + 1); }
+            }
             Strip& s = st[std::clamp(L.out, 0, 2)];
             for (int i = 0; i < k; ++i) { s.L[i] += lanes[l][i] * gl; s.R[i] += lanes[l][i] * gr; }
         }
@@ -811,7 +817,7 @@ Sample* synthSample(float sr, const char* name, int eng, int preset, std::vector
 Sample* drumSample(float sr, const char* name, int kit, int lane, float sec, float tune = 0, float decay = 0.5f) {
     DrumMachine d; d.prepare(sr); d.kit = kit; d.oldPerc = true; d.lane[static_cast<size_t>(lane)].tune = tune; d.lane[static_cast<size_t>(lane)].decay = decay; d.hit(lane, 120);
     Sample* s = newSample(sr, sec, name); float b[8][256]; float* o[8]; for (int i = 0; i < 8; ++i) o[i] = b[i];
-    for (size_t p = 0; p < s->size(); p += 256) { const int k = static_cast<int>(std::min<size_t>(256, s->size() - p)); d.render(o, k); for (int i = 0; i < k; ++i) s->L[p + static_cast<size_t>(i)] = s->R[p + static_cast<size_t>(i)] = b[lane][i]; }
+    for (size_t p = 0; p < s->size(); p += 256) { const int k = static_cast<int>(std::min<size_t>(256, s->size() - p)); d.render(o, k); const float lv = d.lane[static_cast<size_t>(lane)].level; for (int i = 0; i < k; ++i) s->L[p + static_cast<size_t>(i)] = s->R[p + static_cast<size_t>(i)] = b[lane][i] * lv; }
     trimTail(*s); return s;
 }
 std::vector<Sample*> factorySamples(float sr) {
@@ -1120,7 +1126,7 @@ struct Control {
         }
         for (int i = 0; i < MP_COUNT; ++i) st[std::string("m.") + kMP[i]] = kMpDef[i];
     }
-    static constexpr float kStateVer = 19;
+    static constexpr float kStateVer = 20;
     static std::string ptlKey(int e, int s) { return std::string("ptl.") + kEng[e].key + "." + std::to_string(s); }
     static std::string presetKey(int e, int s) { return std::string("pre.") + kEng[e].key + "." + std::to_string(s) + "."; }
     static std::vector<int> engIdx(int e) { std::vector<int> v; for (int i = 0; i < kEng[e].np; ++i) v.push_back(i); for (int i = 0; i < kEng[e].nb; ++i) v.push_back(kBtn0 + i); return v; }
@@ -1319,6 +1325,25 @@ struct Control {
         if (ver >= 15 && ver < 19) {   // 9-12-2026: clap y toms suenan 2,5 dB más con el mismo Level: se baja su Level para que suenen igual
             for (int l : {2, 3, 4}) { if ((ver < 18 && l == 3) || (ver < 16 && l == 2)) continue;   // los que se acaban de poner de fábrica ya valen
                 const std::string k = "d.l" + std::to_string(l) + ".level"; st[k] = std::clamp(st[k] * 0.75f, 0.0f, 1.0f); }
+        }
+        if (ver > 0 && ver < 20) {   // 10-12-2026: suena igual que antes con los knobs en su sitio
+            // «Drums rest» baja 4 dB por dentro: su trim sube 4 dB (el −4 de Jorge pasa a ser 0)
+            st["c2.trim"] = std::clamp(st["c2.trim"] + 4.0f, -24.0f, 24.0f);
+            // el Level de cada sonido va ahora después del drive (y toms y cowbell/metal, +2,5 dB de fábrica): se convierten
+            // Level y Drive para que la salida sea la misma. Antes: tanh(g·L·x)·0,5/tanh(g/2). Ahora: Level'·P·tanh(g'·x)·0,5/tanh(g'/2)
+            const int kitUi = static_cast<int>(st["d.kit"]);
+            for (int l = 0; l < 8; ++l) {
+                const std::string P = "d.l" + std::to_string(l) + ".";
+                const float L = st[P + "level"], d = st[P + "drive"], post = DrumMachine::kPostTrim[l];
+                const float ref = l == 2 && (kitUi == 0 || kitUi == 1) ? DrumMachine::kClapRef : 1.0f, r = L / ref;
+                float nl = L / post, nd = d;
+                if (d > 0.001f) {
+                    const float g = 1.0f + 9.0f * d, g2 = g * r, h = std::tanh(g * 0.5f);
+                    if (g2 >= 1.0f) { nd = std::min(1.0f, (g2 - 1.0f) / 9.0f); nl = ref * std::tanh((1.0f + 9.0f * nd) * 0.5f) / h / post; }   // exacto salvo que el drive pase del 100 %
+                    else { nd = 0; nl = ref * r * g * 0.5f / h / post; }
+                }
+                st[P + "level"] = std::clamp(nl, 0.0f, 1.0f); st[P + "drive"] = nd;
+            }
         }
         if (ver < 12) for (int f = 0; f < NSEND; ++f) {   // envíos con knobs nuevos: valores de partida
             const std::string F = "fx" + std::to_string(f) + "."; const int t = std::clamp(static_cast<int>(st[F + "type"]), 0, FX_COUNT - 1);
@@ -3616,7 +3641,7 @@ int levelsTest() {
             float b[8][256]; float* o[8]; for (int i = 0; i < 8; ++i) o[i] = b[i];
             Shelf sh; BQ hp; sh.set(1, 1500, 4, 0.7f, sr); hp.set(1, 60, 0.7f, sr);
             std::vector<double> win; float pk = 0;
-            for (int q = 0; q < static_cast<int>(sr * 0.8f / 256); ++q) { d.render(o, 256); double acc = 0; for (int i = 0; i < 256; ++i) { pk = std::max(pk, std::fabs(b[l][i])); const float a = hp.process(sh.process(b[l][i])); acc += a * a; } win.push_back(acc / 256.0); }
+            for (int q = 0; q < static_cast<int>(sr * 0.8f / 256); ++q) { d.render(o, 256); double acc = 0; const float og = d.outGain(l); for (int i = 0; i < 256; ++i) { const float y = b[l][i] * og; pk = std::max(pk, std::fabs(y)); const float a = hp.process(sh.process(y)); acc += a * a; } win.push_back(acc / 256.0); }
             double best = 0, cur = 0; const size_t W = static_cast<size_t>(0.1f * sr / 256);
             for (size_t i = 0; i < win.size(); ++i) { cur += win[i]; if (i >= W) cur -= win[i - W]; best = std::max(best, cur / static_cast<double>(W)); }
             std::printf("  %6.1f (%.2f)", 10 * std::log10(best + 1e-12), pk);

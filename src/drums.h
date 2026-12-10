@@ -221,6 +221,7 @@ struct DrumLane {
     float drive = 0.0f;   // ya no se toca desde fuera
     float k[7] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};   // kit DRM: los 7 mandos del canal, en el orden del panel de la DRM1
     bool mute = false; int note = 36, out = 0;
+    float vlv = 1.0f;   // Variation: lo que baja el nivel en este golpe (el Level del knob va aparte, después del drive)
 };
 // Valores de partida del kit FM por sonido (bombo, caja, clap, tom alto, tom bajo, HH cerrado, HH abierto, metal)
 inline const float kCycColor[8] = {0.35f, 0.5f, 0.5f, 0.3f, 0.3f, 0.6f, 0.6f, 0.55f};
@@ -450,6 +451,14 @@ public:
     bool oldPerc = false;   // solo para los sonidos de serie del sampler: el carril 7 toca el perc de antes (Game Boy y Experimental)
     int kit = KIT_P808;
     std::array<DrumLane, 8> lane;
+    // Level de cada sonido: va después del drive (10-12-2026), así el drive es color y el Level, volumen. Toms y el 8.º sonido
+    // (cowbell/metal), +2,5 dB de fábrica: Jorge los tenía con el Level al máximo
+    static constexpr float kPostTrim[8] = {1, 1, 1, 1.3335f, 1.3335f, 1, 1, 1.3335f};
+    // el clap de la 808 y la 909 (como el circuito) cambia de carácter con el nivel que le entra: se le da siempre el de fábrica (75 %)
+    // y el Level hace el resto fuera, así suena igual que antes con el Level al 75 % y el knob ya solo cambia el volumen
+    static constexpr float kClapRef = 0.75f;
+    bool clapRef(int l) const { return l == 2 && (kit == KIT_P808 || kit == KIT_P909); }
+    float outGain(int l) const { return lane[static_cast<size_t>(l)].level * kPostTrim[l] / (clapRef(l) ? kClapRef : 1.0f); }
     // Variation (un mando para toda la batería): cada golpe un poco distinto (afinación, caída, timbre, filtro y nivel al azar);
     // 0 = siempre igual. varKick = false deja el bombo fuera
     float varAll = 0.0f; bool varKick = true;
@@ -487,7 +496,7 @@ public:
         roll(l); const DrumLane L = eff(l);
         const float v01 = std::clamp(vel, 1, 127) / 127.0f, vs = std::clamp(L.vel, 0.0f, 1.0f);
         drmApply(l); drm1::Channel* c = dch_[l];
-        c->volume = L.level * kitTrim(kit, l); c->pan = 0.5f;   // el paneo lo hace la mezcla de Freon
+        c->volume = L.vlv * kitTrim(kit, l); c->pan = 0.5f;   // el paneo lo hace la mezcla de Freon
         c->trigger((1.0f - vs) * 0.75f + vs * v01, mode);     // sin sensibilidad, como el TRIG de la DRM (75 %)
         lastVel_[l] = v01;
     }
@@ -499,8 +508,9 @@ public:
         if (kit == KIT_P808) { if (l == 6) { hit808Hat(true, vel); return; } if (l == 5) { hit808Hat(false, vel); return; } }
         roll(l); const DrumLane L = eff(l);
         float v01 = std::clamp(vel, 1, 127) / 127.0f; const float vs = kit == KIT_P808 ? 0.8f : std::clamp(L.vel, 0.0f, 1.0f);
-        float g = (1.0f - vs + vs * std::pow(v01, 1.6f)) * L.level * kitTrim(kit, oldPerc && l == 7 ? 8 : l);   // velocidad → volumen
+        float g = (1.0f - vs + vs * std::pow(v01, 1.6f)) * L.vlv * kitTrim(kit, oldPerc && l == 7 ? 8 : l);   // velocidad → volumen
         if (kit == KIT_P808) { g *= k808Norm; v01 = v808Tone(vel); }
+        if (clapRef(l)) g *= kClapRef;
         lastVel_[l] = v01;
         if (l == 5) { v_[6].choke(); pchoke_ = true; cy_[6].on = false; ht_[6].choke(); sv_[6].choke(sr_); }   // el HH cerrado corta el abierto
         if (kit == KIT_P808 || kit == KIT_P909) { hitPlaits(l, L, v01, vs, g); return; }
@@ -536,7 +546,7 @@ public:
     static float v808Tone(int vel) { return std::clamp(110.0f / 127.0f + (static_cast<float>(std::clamp(vel, 1, 127)) - 75.0f) / 200.0f, 0.3f, 1.0f); }
     void hit808Hat(bool open, int vel) {
         roll(5); const DrumLane L = eff(5); const float vs = 0.8f, vr = std::clamp(vel, 1, 127) / 127.0f, v01 = v808Tone(vel);
-        const float g = (1.0f - vs + vs * std::pow(vr, 1.6f)) * k808Norm * L.level * kitTrim(kit, open ? 6 : 5) * (open ? 1.0f : 0.81f);   // cerrado: −1,8 dB, al nivel de antes
+        const float g = (1.0f - vs + vs * std::pow(vr, 1.6f)) * k808Norm * L.vlv * kitTrim(kit, open ? 6 : 5) * (open ? 1.0f : 0.81f);   // cerrado: −1,8 dB, al nivel de antes
         // un solo Decay: el abierto es el mismo knob un 30 % más arriba. Curva de 4 ms a 3 s (a la mitad, unos 35 ms; abierto, unos 0,4 s)
         const float d = std::min(1.0f, L.decay + (open ? 0.3f : 0.0f)), tau = 0.004f * std::exp(6.62f * std::pow(d, 1.6f));
         lastVel_[5] = v01;
@@ -604,7 +614,7 @@ private:
         L.color = std::clamp(L.color + m * 0.25f * v.tim, 0.0f, 1.0f);
         L.snap = std::clamp(L.snap + m * 0.15f * v.tim, 0.0f, 1.0f);
         if (std::fabs(L.filt) > 0.02f) L.filt = std::clamp(L.filt + m * 0.15f * v.flt, -1.0f, 1.0f);
-        L.level *= std::pow(10.0f, std::min(m, 2.0f) * 1.5f * (v.lvl - 1.0f) / 20.0f);   // solo hacia abajo (hasta −6 dB): nunca más fuerte que el knob
+        L.vlv = std::pow(10.0f, std::min(m, 2.0f) * 1.5f * (v.lvl - 1.0f) / 20.0f);   // solo hacia abajo (hasta −6 dB): nunca más fuerte que el knob
         // DRM: Decay (mando 1) y su afinación (el mando PITCH de cada canal; la caja y el clap no tienen)
         L.k[0] = std::clamp(L.k[0] + m * 0.12f * v.dec, 0.0f, 1.0f);
         static const int kPit[8] = {1, -1, -1, 1, 1, 6, 6, 1};   // MULTI y DRUM: PITCH es el mando 2
