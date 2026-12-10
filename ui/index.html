@@ -357,6 +357,7 @@ function connect() {
     else if (op === "rplay") { const sp1 = rest.split(" "); RP.on = sp1[0] !== "0"; RP.render = sp1[0] === "2"; if (RP.on) { RP.pos = +sp1[1]; RP.len = +sp1[2]; RP.take = sp1.slice(3).join(" "); if (!RP.info || RP.info.take !== RP.take) sendRaw(`rplay info ${RP.take}`); } drawReplay(); }
     else if (op === "rpmsg") { const [w, ...n] = rest.split(" "); topMsg("Replay", `${w} ${n.join(" ")}`); }
     else if (op === "trecmsg") { const [w, ...n] = rest.split(" "); topMsg("Recording", `${w} ${n.join(" ")}`); }
+    else if (op === "precur") { const [t, e, sl] = rest.split(" ").map(Number), v = sl >= 0 ? `${e}.${sl}` : undefined; if (ui.lastPre[t] !== v) { if (v) ui.lastPre[t] = v; else delete ui.lastPre[t]; if (ready) build(); } }
     else if (op === "memmsg") { const [w, ...n] = rest.split(" "); topMsg("Memories", `${w} ${n.join(" ")}`); }
     else if (op === "state") { ST = JSON.parse(rest); ready = true; build(); }
     else if (op === "set") { const [k, v] = rest.split(" "); ST[k] = Number(v); onRemote(k); }
@@ -626,7 +627,7 @@ function buildInst() {
       pre.append(el("span", { class: "label" }, "Presets"));
       for (let s = 0; s < 8; s++) {
         const PK = `pre.${e.key}.${s}.`, on = ST[PK + "on"] >= 0.5, user = ST[PK + "user"] >= 0.5;
-        const base = user ? `User ${s + 1}` : (e.presets[s] || `${s + 1} · empty`), nm = ST[PK + "name"] || base;
+        const base = user ? `User ${s + 1}` : (e.presets[s] || `${s + 1} · empty`), nm = (ST[`${T}.fav.${e.key}`] === s ? "★ " : "") + (ST[PK + "name"] || base);
         const setName = (n) => { n = (n || "").trim().slice(0, 24); sendRaw(`sset ${PK}name ${n}`); ST[PK + "name"] = n; };
         const b = keyBtn(nm, on ? "" : "empty", () => {
           if (ui.saving === ti) {   // guardar: con nombre (vacío = «User N»)
@@ -641,15 +642,29 @@ function buildInst() {
           if (!on) { oled(ti, `Slot ${s + 1} is empty`, "Press Save, then this slot"); return; }
           sendRaw(`preset load ${ti} ${s}`); ui.lastPre[ti] = `${ei}.${s}`; oled(ti, "Preset", nm);
           pre.querySelectorAll('.key[aria-pressed="true"]').forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true");
+          setTimeout(build, 120);   // el knob Preset level pasa a ser el de este preset
         });
         // el elegido, con su punto rojo encendido (como el resto de botones); antes el rojo marcaba los User y el elegido iba en un recuadro blanco
         b.setAttribute("aria-pressed", String(ui.lastPre[ti] === `${ei}.${s}`));
         pre.append(b);
       }
+      // Fav: el preset cargado pasa a ser el favorito de esta pista con este motor (suena al cambiar a este motor); otra vez, se quita
+      { const FK = `${T}.fav.${e.key}`, lp = ui.lastPre[ti], cur = lp && +lp.split(".")[0] === ei ? +lp.split(".")[1] : -1;
+        const fv = keyBtn("Fav", "save", () => {
+          if (cur < 0) { oled(ti, "Fav", "Load a preset first"); return; }
+          const off = ST[FK] === cur; send(FK, off ? -1 : cur); oled(ti, "Fav", off ? "No favourite" : `★ ${ST[`pre.${e.key}.${cur}.name`] || e.presets[cur] || `User ${cur + 1}`}`); setTimeout(build, 120);
+        });
+        fv.title = "Favourite preset of this track for this engine: it plays when you switch to this engine. Press again to remove";
+        fv.setAttribute("aria-pressed", String(cur >= 0 && ST[FK] === cur)); pre.append(fv); }
       const sv = keyBtn("Save", "save", () => { ui.saving = ui.saving === ti ? -1 : ti; ui.renaming = -1; build(); if (ui.saving === ti) oled(ti, "Save", "Choose the slot for the current sound"); });
       sv.setAttribute("aria-pressed", String(ui.saving === ti)); pre.append(sv);
       const rn = keyBtn("Rename", "save", () => { ui.renaming = ui.renaming === ti ? -1 : ti; ui.saving = -1; build(); if (ui.renaming === ti) oled(ti, "Rename", "Choose the slot to rename"); });
       rn.setAttribute("aria-pressed", String(ui.renaming === ti)); pre.append(rn);
+      // Preset level: ajuste a oído del preset cargado (cada preset recuerda el suyo, se suma a su volumen de fábrica)
+      { const lp = ui.lastPre[ti], sl = lp && +lp.split(".")[0] === ei ? +lp.split(".")[1] : -1, w = el("div", { class: "ptl" });
+        if (sl >= 0) kn(w, `ptl.${e.key}.${sl}`, "Preset level", -24, 24, 0.5, (v) => `${v > 0 ? "+" : ""}${(+v).toFixed(1)} dB`, 0);
+        else w.append(el("span", { class: "hint" }, "Preset level: load a preset first"));
+        pre.append(w); }
       // en el mismo orden que en la controladora: capa de 16 knobs (dos filas de 8, CC 16–31), segunda página (CC 40…) y botones (CC 102…)
       const lay = el("div", { class: "ctl8" }), used = new Set();
       (e.layer || []).forEach((i, s) => {
