@@ -79,7 +79,7 @@ private:
     T b_[N]; std::atomic<unsigned> w_{0}, r_{0};
 };
 
-enum Kind : uint8_t { K_ENGP, K_ENG, K_CHN, K_STRIP, K_GRP, K_FX, K_MST, K_KIT, K_LANE, K_SUB, K_NOTE, K_ALLOFF, K_LIVE, K_LCH, K_REC, K_CLKGONE };
+enum Kind : uint8_t { K_ENGP, K_ENG, K_CHN, K_STRIP, K_GRP, K_FX, K_MST, K_KIT, K_LANE, K_SUB, K_NOTE, K_ALLOFF, K_LIVE, K_LCH, K_REC, K_CLKGONE, K_PTL };
 // Módulos de directo (K_LIVE: a = módulo, b = pad, c = parámetro). En las notas, t = 10 + módulo
 enum LiveMod { LM_SAMP = 0, LM_BRK, LM_GRAN, LM_VOZ, LM_COUNT };
 struct Cmd { Kind k; int16_t a, b, c; float v; };
@@ -176,6 +176,7 @@ struct Strip {
     float p[SP_COUNT] = {1.0f, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, -1, 0.5f, 0.25f, 0, 0, 0, 0, 0, 1.4f, 0, 0, 0};
     float trimG = 1;   // trim de entrada del canal
     float baseG = 1;   // ganancia interna del punto de partida (kChBaseDb): no se ve en la web
+    float presG = 1, presGP = 1;   // Preset level (temporal, para igualar presets a oído): objetivo y valor del bloque anterior
     float tsF = 0, tsS = 0, tsG = 1;   // Punch: envolventes rápida y lenta, y la ganancia actual
     Dist dist; Shelf lo[2], mi[2], hi[2]; bool eqDirty = true; Follower fol; Limiter lim; DJFilter dj;
     float L[BLK], R[BLK], pre[2][BLK], g[BLK];
@@ -190,7 +191,11 @@ struct Strip {
     // distorsión + EQ (o filtro en los grupos). Lo que sale aquí es la señal que alimenta los sidechains
     bool silent = false;
     void stageA(int n, bool group) {
-        if (const float g = trimG * baseG; g != 1.0f) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; }
+        if (presG != presGP) {   // Preset level: rampa en el bloque, sin clics
+            const float g0 = trimG * baseG * presGP, d = (trimG * baseG * presG - g0) / static_cast<float>(n);
+            for (int i = 0; i < n; ++i) { const float g = g0 + d * static_cast<float>(i + 1); L[i] *= g; R[i] *= g; }
+            presGP = presG;
+        } else if (const float g = trimG * baseG * presG; g != 1.0f) for (int i = 0; i < n; ++i) { L[i] *= g; R[i] *= g; }
         // Punch (transient shaper): compara una envolvente rápida con una lenta. En el ataque la rápida va por delante:
         // con Punch a la derecha ese tramo sube (más golpe), a la izquierda baja (más suave). En lo sostenido no cambia nada
         if (std::fabs(p[SP_PUNCH]) > 0.01f || tsG != 1.0f) {
@@ -395,6 +400,7 @@ struct Audio {
     void apply(const Cmd& c) {
         switch (c.k) {
             case K_ENGP: if (c.a >= 1 && c.a < NT && c.b >= 0 && c.b < E_COUNT && std::isfinite(c.v)) { const auto& E = kEng[c.b]; mel[c.a].set(c.b, c.c, c.c >= 0 && c.c < E.np ? std::clamp(c.v, E.p[c.c].min, E.p[c.c].max) : std::clamp(c.v, 0.0f, 1.0f)); } break;
+            case K_PTL: if (c.a >= 1 && c.a < NT && std::isfinite(c.v)) st[CH_T0 + c.a - 1].presG = std::clamp(c.v, 0.25f, 4.0f); break;
             case K_ENG: if (c.a >= 1 && c.a < NT) { mel[c.a].select(static_cast<int>(c.v)); held[c.a].clear(); st[CH_T0 + c.a - 1].baseG = chBaseGain(CH_T0 + c.a - 1, static_cast<int>(c.v)); } break;
             case K_CHN: if (c.a >= 0 && c.a < NT) ch[c.a] = static_cast<int>(c.v); break;
             case K_STRIP: if (c.a >= 0 && c.a < NCH && c.b >= 0 && c.b < SP_COUNT) st[c.a].set(c.b, c.v); break;
@@ -1082,6 +1088,7 @@ struct Control {
         for (int n = 0; n < 8; ++n) st["ms." + std::to_string(n) + ".on"] = 0;
         st["brk.on"] = 0; st["gran.on"] = 0; st["gran.frz"] = 0; st["voz.on"] = 0; ss["brk.name"] = "fab:0";
         st["d.kit"] = 0; st["d.var"] = 0; st["d.varKick"] = 1;   // Variation: un mando para toda la batería (y si entra el bombo)
+        for (int e = 0; e < E_COUNT; ++e) for (int sl = 0; sl < 8; ++sl) st[ptlKey(e, sl)] = 0;   // Preset level (temporal), dB
         st["cb.amt"] = 1; st["cb.sel"] = -1; for (int n = 0; n < kCombos; ++n) { st["cb." + std::to_string(n) + ".on"] = 0; st["cb." + std::to_string(n) + ".act"] = 0; ss["cb." + std::to_string(n) + ".keys"] = ""; }   // combinaciones de efectos (keys: macro aprendida)
         st["solo.mode"] = 0;   // solos: 0 = se suman (latch), 1 = exclusivo (X-OR)
         st["kaks.on"] = 0; st["kaks.amt"] = 0.5f;   // Kaks automático: encendido y cuánto toca
@@ -1114,6 +1121,7 @@ struct Control {
         for (int i = 0; i < MP_COUNT; ++i) st[std::string("m.") + kMP[i]] = kMpDef[i];
     }
     static constexpr float kStateVer = 19;
+    static std::string ptlKey(int e, int s) { return std::string("ptl.") + kEng[e].key + "." + std::to_string(s); }
     static std::string presetKey(int e, int s) { return std::string("pre.") + kEng[e].key + "." + std::to_string(s) + "."; }
     static std::vector<int> engIdx(int e) { std::vector<int> v; for (int i = 0; i < kEng[e].np; ++i) v.push_back(i); for (int i = 0; i < kEng[e].nb; ++i) v.push_back(kBtn0 + i); return v; }
     static bool isEngParam(const std::string& k) {
@@ -1135,6 +1143,7 @@ struct Control {
     // Rango válido de cada clave numérica (para no aceptar valores imposibles de la red, del MIDI o de un archivo dañado)
     bool rangeOf(const std::string& k, float& lo, float& hi) const {
         lo = -1e9f; hi = 1e9f;
+        if (k.rfind("ptl.", 0) == 0) { lo = -12; hi = 12; return true; }
         if (k.size() > 3 && k[0] == 't' && k[2] == '.') {
             const std::string f = k.substr(3);
             if (f == "ch") { lo = 0; hi = 16; return true; }
@@ -1484,11 +1493,22 @@ struct Control {
         cbHeld_.erase(it);
     }
     // Presets: cargar o guardar el motor actual de una pista (t = 1..3)
+    // Preset level (temporal, 10-12-2026): Jorge iguala a oído cada preset con su mezcla del Home. Vale para el preset cargado en la pista
+    // (si se cambia de motor o se carga una memoria, vuelve a 0 dB hasta cargar un preset). Después se pasa a los presets de fábrica
+    int curPre_[NT] = {-1, -1, -1, -1}, curPreE_[NT] = {-1, -1, -1, -1};
+    std::string precurMsg(int t) const { return "precur " + std::to_string(t) + " " + std::to_string(curPreE_[t]) + " " + std::to_string(curPre_[t]); }
+    void ptlApply(int t) {
+        if (t < 1 || t >= NT) return;
+        const int e = static_cast<int>(st["t" + std::to_string(t + 1) + ".eng"]);
+        float db = 0; if (curPre_[t] >= 0 && curPreE_[t] == e) { const auto it = st.find(ptlKey(e, curPre_[t])); if (it != st.end()) db = it->second; }
+        au.cmds.push({K_PTL, static_cast<int16_t>(t), 0, 0, std::pow(10.0f, db / 20.0f)});
+    }
     void presetLoad(int t, int s, int from) {
         if (t < 1 || t >= NT || s < 0 || s > 7) return;
         const int e = static_cast<int>(st["t" + std::to_string(t + 1) + ".eng"]);
         const std::string P = presetKey(e, s); if (st[P + "on"] < 0.5f) return;
         for (int i : engIdx(e)) set("t" + std::to_string(t + 1) + "." + kEng[e].key + "." + std::to_string(i), st[P + std::to_string(i)], -1);
+        curPre_[t] = s; curPreE_[t] = e; ptlApply(t); srv.broadcast(precurMsg(t));
         (void)from;
     }
     void presetSave(int t, int s) {
@@ -1558,7 +1578,7 @@ struct Control {
         std::map<std::string, float> keepF; std::map<std::string, std::string> keepS;   // el montaje MIDI no cambia
         // las combinaciones del máster (cb.0. … cb.7.) tampoco: son de Jorge, fijas (8-12-2026); las de la memoria se ignoran
         const auto combo = [](const std::string& k) { return k.size() > 4 && k.compare(0, 3, "cb.") == 0 && k[3] >= '0' && k[3] <= '9' && k[4] == '.'; };
-        for (auto& [k, v] : st) if (k.rfind("midi.", 0) == 0 || k == "rec.stems" || combo(k)) keepF[k] = v;   // el montaje (MIDI), si se graba multipista y los combos no cambian
+        for (auto& [k, v] : st) if (k.rfind("midi.", 0) == 0 || k == "rec.stems" || k.rfind("ptl.", 0) == 0 || combo(k)) keepF[k] = v;   // y el Preset level   // el montaje (MIDI), si se graba multipista y los combos no cambian
         for (auto& [k, v] : ss) if (k.rfind("midi.", 0) == 0 || combo(k)) keepS[k] = v;
         const std::string keep = file; file = f; load(); file = keep;
         for (auto it = st.begin(); it != st.end();) it = combo(it->first) ? st.erase(it) : std::next(it);
@@ -1566,6 +1586,7 @@ struct Control {
         for (auto& [k, v] : keepF) st[k] = v;
         for (auto& [k, v] : keepS) ss[k] = v;
         performanceOff();
+        for (int t = 1; t < NT; ++t) { curPre_[t] = -1; ptlApply(t); srv.broadcast(precurMsg(t)); }   // tras una memoria no se sabe qué preset suena: sin Preset level
         au.cmds.push({K_ALLOFF, 0, 0, 0, 0});   // notas sueltas de la configuración anterior, fuera
         pushAll(); mapDirty = true; dirty = true; dirtyAt = std::chrono::steady_clock::now();
         srv.broadcast("state " + stateJson()); srv.broadcast("memmsg loaded " + n);
@@ -2000,6 +2021,7 @@ struct Control {
         if ((k.size() > 3 && (k.compare(k.size() - 3, 3, ".ch") == 0 || k.compare(k.size() - 4, 4, ".eng") == 0)) || k == "d.kit" || k == "samp.sel" || k == "midi.mixch" || k == "midi.fb") mapDirty = true;
         if (k == "midi.mixch") gMixCh = mixCh();
         if (k == "cb.amt") cbDirty = true;
+        if (k.rfind("ptl.", 0) == 0 || (k.size() == 6 && k[0] == 't' && k.compare(2, 4, ".eng") == 0)) for (int t = 1; t < NT; ++t) ptlApply(t);
         if (from != -1 && learn_ >= 0 && macroable(k)) learnTouch(k, old, v);
         else if (from != -1 && cbCur_ >= 0 && k.rfind("m.", 0) == 0) comboEdit(k, old, v);
     }
@@ -2044,7 +2066,7 @@ struct Control {
             std::string spec = specJson(); spec.pop_back(); spec += "," + mixSpecJson() + ",\"outs\":" + std::to_string(au.outCh) + ",\"ins\":" + std::to_string(au.inCh) + "}";
             spec.pop_back(); spec += "," + liveSpecJson() + "}";
             midiSeen_ = ~0u;   // que el monitor MIDI se reenvíe a la pantalla nueva
-            srv.send(client, "spec " + spec); srv.send(client, "files " + filesJson()); srv.send(client, "state " + stateJson()); srv.send(client, "memlist " + memList()); srv.send(client, "cblearn " + std::to_string(learn_)); srv.send(client, "learn " + learnJson()); srv.send(client, "sala " + salaJson()); srv.send(client, "trec " + trecLast_); srv.send(client, "trecs " + takesJson()); if (rpActive_) srv.send(client, "rplay " + rpStatus_);
+            srv.send(client, "spec " + spec); srv.send(client, "files " + filesJson()); srv.send(client, "state " + stateJson()); for (int t = 1; t < NT; ++t) srv.send(client, precurMsg(t)); srv.send(client, "memlist " + memList()); srv.send(client, "cblearn " + std::to_string(learn_)); srv.send(client, "learn " + learnJson()); srv.send(client, "sala " + salaJson()); srv.send(client, "trec " + trecLast_); srv.send(client, "trecs " + takesJson()); if (rpActive_) srv.send(client, "rplay " + rpStatus_);
         }
         else if (op == "kb") { int t, n, v; if (is >> t >> n >> v) au.cmds.push({K_NOTE, static_cast<int16_t>(t), static_cast<int16_t>(n), static_cast<int16_t>(v), 0}); }
         else if (op == "panic") au.cmds.push({K_ALLOFF, 0, 0, 0, 0});

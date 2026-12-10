@@ -357,6 +357,7 @@ function connect() {
     else if (op === "rplay") { const sp1 = rest.split(" "); RP.on = sp1[0] !== "0"; RP.render = sp1[0] === "2"; if (RP.on) { RP.pos = +sp1[1]; RP.len = +sp1[2]; RP.take = sp1.slice(3).join(" "); if (!RP.info || RP.info.take !== RP.take) sendRaw(`rplay info ${RP.take}`); } drawReplay(); }
     else if (op === "rpmsg") { const [w, ...n] = rest.split(" "); topMsg("Replay", `${w} ${n.join(" ")}`); }
     else if (op === "trecmsg") { const [w, ...n] = rest.split(" "); topMsg("Recording", `${w} ${n.join(" ")}`); }
+    else if (op === "precur") { const [t, e, sl] = rest.split(" ").map(Number), v = sl >= 0 ? `${e}.${sl}` : undefined; if (ui.lastPre[t] !== v) { if (v) ui.lastPre[t] = v; else delete ui.lastPre[t]; if (ready) build(); } }
     else if (op === "memmsg") { const [w, ...n] = rest.split(" "); topMsg("Memories", `${w} ${n.join(" ")}`); }
     else if (op === "state") { ST = JSON.parse(rest); ready = true; build(); }
     else if (op === "set") { const [k, v] = rest.split(" "); ST[k] = Number(v); onRemote(k); }
@@ -641,6 +642,7 @@ function buildInst() {
           if (!on) { oled(ti, `Slot ${s + 1} is empty`, "Press Save, then this slot"); return; }
           sendRaw(`preset load ${ti} ${s}`); ui.lastPre[ti] = `${ei}.${s}`; oled(ti, "Preset", nm);
           pre.querySelectorAll('.key[aria-pressed="true"]').forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true");
+          setTimeout(build, 120);   // el knob Preset level pasa a ser el de este preset
         });
         // el elegido, con su punto rojo encendido (como el resto de botones); antes el rojo marcaba los User y el elegido iba en un recuadro blanco
         b.setAttribute("aria-pressed", String(ui.lastPre[ti] === `${ei}.${s}`));
@@ -650,6 +652,11 @@ function buildInst() {
       sv.setAttribute("aria-pressed", String(ui.saving === ti)); pre.append(sv);
       const rn = keyBtn("Rename", "save", () => { ui.renaming = ui.renaming === ti ? -1 : ti; ui.saving = -1; build(); if (ui.renaming === ti) oled(ti, "Rename", "Choose the slot to rename"); });
       rn.setAttribute("aria-pressed", String(ui.renaming === ti)); pre.append(rn);
+      // Preset level (temporal): iguala a oído el preset cargado con la mezcla del Home; cada preset recuerda el suyo
+      { const lp = ui.lastPre[ti], sl = lp && +lp.split(".")[0] === ei ? +lp.split(".")[1] : -1, w = el("div", { class: "ptl" });
+        if (sl >= 0) kn(w, `ptl.${e.key}.${sl}`, "Preset level", -12, 12, 0.5, (v) => `${v > 0 ? "+" : ""}${(+v).toFixed(1)} dB`, 0);
+        else w.append(el("span", { class: "hint" }, "Preset level: load a preset first"));
+        pre.append(w); }
       // en el mismo orden que en la controladora: capa de 16 knobs (dos filas de 8, CC 16–31), segunda página (CC 40…) y botones (CC 102…)
       const lay = el("div", { class: "ctl8" }), used = new Set();
       (e.layer || []).forEach((i, s) => {
