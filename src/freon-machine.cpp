@@ -176,7 +176,7 @@ struct Strip {
     float p[SP_COUNT] = {1.0f, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, -1, 0.5f, 0.25f, 0, 0, 0, 0, 0, 1.4f, 0, 0, 0};
     float trimG = 1;   // trim de entrada del canal
     float baseG = 1;   // ganancia interna del punto de partida (kChBaseDb): no se ve en la web
-    float presG = 1, presGP = 1;   // Preset level (temporal, para igualar presets a oído): objetivo y valor del bloque anterior
+    float presG = 1, presGP = 1;   // volumen propio del preset cargado en la pista (tN.pg.*): objetivo y valor del bloque anterior
     float tsF = 0, tsS = 0, tsG = 1;   // Punch: envolventes rápida y lenta, y la ganancia actual
     Dist dist; Shelf lo[2], mi[2], hi[2]; bool eqDirty = true; Follower fol; Limiter lim; DJFilter dj;
     float L[BLK], R[BLK], pre[2][BLK], g[BLK];
@@ -191,7 +191,7 @@ struct Strip {
     // distorsión + EQ (o filtro en los grupos). Lo que sale aquí es la señal que alimenta los sidechains
     bool silent = false;
     void stageA(int n, bool group) {
-        if (presG != presGP) {   // Preset level: rampa en el bloque, sin clics
+        if (presG != presGP) {   // rampa en el bloque, sin clics
             const float g0 = trimG * baseG * presGP, d = (trimG * baseG * presG - g0) / static_cast<float>(n);
             for (int i = 0; i < n; ++i) { const float g = g0 + d * static_cast<float>(i + 1); L[i] *= g; R[i] *= g; }
             presGP = presG;
@@ -1072,6 +1072,16 @@ struct Control {
                 st[T + ".pg." + kEng[e].key] = 0;   // ganancia interna de la pista con ese motor (dB): el volumen propio del preset
             }
         }
+    // Igualación a oído de Jorge (10-12-2026), dB por motor y preset, sobre la medida: cada preset contra su mezcla del Home
+    static const float kPreEar[E_COUNT][8] = {{4.0f, 3.0f, 5.0f, 8.5f, 1.5f, 8.0f, 0, 0},
+        {12.5f, 8.0f, 10.0f, 12.0f, 10.0f, 11.5f, 14.0f, 14.0f},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {8.5f, 7.5f, 0, 0, 0, 0, 0, 0},
+        {10.5f, 12.5f, 18.0f, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0},
+        {12.0f, 12.0f, 11.0f, 10.0f, 12.0f, 9.5f, -2.5f, 9.0f}};   // Juno, DX7, Moog, 303, Game Boy, Wavetable, Supersaw, Modal, Phatty
         // presets: 8 huecos por motor; los de fábrica parten de los valores por defecto
         for (int e = 0; e < E_COUNT; ++e) {
             const auto& fp = factoryPresets(e);
@@ -1083,6 +1093,7 @@ struct Control {
                 if (on) for (auto& [i, v] : fp[static_cast<size_t>(s)].v) st[P + std::to_string(i)] = v;
                 // el volumen propio de cada preset va por dentro (dB) y su Volume se queda en el 75 % (10-12-2026)
                 st[P + "pg"] = 0; if (const int vi = kEngVol[e]; vi >= 0) { st[P + "pg"] = volToPg(st[P + std::to_string(vi)]); st[P + std::to_string(vi)] = 0.75f; }
+                if (on) st[P + "pg"] += kPreEar[e][s];
             }
         }
         st["ver"] = kStateVer;
@@ -1097,7 +1108,6 @@ struct Control {
         for (int n = 0; n < 8; ++n) st["ms." + std::to_string(n) + ".on"] = 0;
         st["brk.on"] = 0; st["gran.on"] = 0; st["gran.frz"] = 0; st["voz.on"] = 0; ss["brk.name"] = "fab:0";
         st["d.kit"] = 0; st["d.var"] = 0; st["d.varKick"] = 1;   // Variation: un mando para toda la batería (y si entra el bombo)
-        for (int e = 0; e < E_COUNT; ++e) for (int sl = 0; sl < 8; ++sl) st[ptlKey(e, sl)] = 0;   // Preset level (temporal), dB
         st["cb.amt"] = 1; st["cb.sel"] = -1; for (int n = 0; n < kCombos; ++n) { st["cb." + std::to_string(n) + ".on"] = 0; st["cb." + std::to_string(n) + ".act"] = 0; ss["cb." + std::to_string(n) + ".keys"] = ""; }   // combinaciones de efectos (keys: macro aprendida)
         st["solo.mode"] = 0;   // solos: 0 = se suman (latch), 1 = exclusivo (X-OR)
         st["kaks.on"] = 0; st["kaks.amt"] = 0.5f;   // Kaks automático: encendido y cuánto toca
@@ -1129,10 +1139,9 @@ struct Control {
         }
         for (int i = 0; i < MP_COUNT; ++i) st[std::string("m.") + kMP[i]] = kMpDef[i];
     }
-    static constexpr float kStateVer = 21;
+    static constexpr float kStateVer = 22;
     // Volume (actúa al cuadrado) → dB respecto al 75 %
     static float volToPg(float v) { return 40.0f * std::log10(std::max(v, 0.01f) / 0.75f); }
-    static std::string ptlKey(int e, int s) { return std::string("ptl.") + kEng[e].key + "." + std::to_string(s); }
     static std::string presetKey(int e, int s) { return std::string("pre.") + kEng[e].key + "." + std::to_string(s) + "."; }
     static std::vector<int> engIdx(int e) { std::vector<int> v; for (int i = 0; i < kEng[e].np; ++i) v.push_back(i); for (int i = 0; i < kEng[e].nb; ++i) v.push_back(kBtn0 + i); return v; }
     static bool isEngParam(const std::string& k) {
@@ -1154,7 +1163,6 @@ struct Control {
     // Rango válido de cada clave numérica (para no aceptar valores imposibles de la red, del MIDI o de un archivo dañado)
     bool rangeOf(const std::string& k, float& lo, float& hi) const {
         lo = -1e9f; hi = 1e9f;
-        if (k.rfind("ptl.", 0) == 0) { lo = -24; hi = 24; return true; }
         if ((k.size() > 6 && k[0] == 't' && k.compare(2, 4, ".pg.") == 0) || (k.rfind("pre.", 0) == 0 && k.size() > 3 && k.compare(k.size() - 3, 3, ".pg") == 0)) { lo = -40; hi = 40; return true; }
         if (k.size() > 3 && k[0] == 't' && k[2] == '.') {
             const std::string f = k.substr(3);
@@ -1365,6 +1373,17 @@ struct Control {
                 }
             }
         }
+        if (ver >= 21 && ver < 22) {   // 10-12-2026: el Preset level de Jorge pasa a los presets (los de fábrica ya lo traen; a los suyos se les suma)
+            for (const auto& [k, v] : kv) {
+                if (k.rfind("ptl.", 0) != 0 || !std::isfinite(v)) continue;
+                const size_t dot = k.rfind('.'); const std::string P = "pre." + k.substr(4, dot - 4) + "." + k.substr(dot + 1) + ".";
+                if (st.count(P + "pg") && st[P + "user"] >= 0.5f) st[P + "pg"] = std::clamp(st[P + "pg"] + v, -40.0f, 40.0f);
+            }
+        }
+        if (ver > 0 && ver < 22) for (int e = 0; e < E_COUNT; ++e) for (int sl = 0; sl < 8; ++sl) {   // de fábrica: con la igualación a oído
+            const std::string P = presetKey(e, sl); if (st[P + "user"] >= 0.5f) continue;
+            if (const auto d = defs.find(P + "pg"); d != defs.end()) st[P + "pg"] = d->second;
+        }
         if (ver < 12) for (int f = 0; f < NSEND; ++f) {   // envíos con knobs nuevos: valores de partida
             const std::string F = "fx" + std::to_string(f) + "."; const int t = std::clamp(static_cast<int>(st[F + "type"]), 0, FX_COUNT - 1);
             if (t <= FX_PING) for (int i = 3; i < kFx[t].np; ++i) st[F + "p" + std::to_string(i)] = kFx[t].p[i].def;
@@ -1538,15 +1557,11 @@ struct Control {
         cbHeld_.erase(it);
     }
     // Presets: cargar o guardar el motor actual de una pista (t = 1..3)
-    // Preset level (temporal, 10-12-2026): Jorge iguala a oído cada preset con su mezcla del Home. Vale para el preset cargado en la pista
-    // (si se cambia de motor o se carga una memoria, vuelve a 0 dB hasta cargar un preset). Después se pasa a los presets de fábrica
-    int curPre_[NT] = {-1, -1, -1, -1}, curPreE_[NT] = {-1, -1, -1, -1};
-    std::string precurMsg(int t) const { return "precur " + std::to_string(t) + " " + std::to_string(curPreE_[t]) + " " + std::to_string(curPre_[t]); }
-    void ptlApply(int t) {
+    // ganancia interna de la pista con su motor (tN.pg.<motor>, dB): el volumen propio del preset que se cargó
+    void pgApply(int t) {
         if (t < 1 || t >= NT) return;
         const int e = static_cast<int>(st["t" + std::to_string(t + 1) + ".eng"]);
-        float db = 0; if (curPre_[t] >= 0 && curPreE_[t] == e) { const auto it = st.find(ptlKey(e, curPre_[t])); if (it != st.end()) db = it->second; }
-        if (e >= 0 && e < E_COUNT) { const auto it = st.find("t" + std::to_string(t + 1) + ".pg." + kEng[e].key); if (it != st.end()) db += it->second; }
+        float db = 0; if (e >= 0 && e < E_COUNT) { const auto it = st.find("t" + std::to_string(t + 1) + ".pg." + kEng[e].key); if (it != st.end()) db = it->second; }
         au.cmds.push({K_PTL, static_cast<int16_t>(t), 0, 0, std::pow(10.0f, db / 20.0f)});
     }
     void presetLoad(int t, int s, int from) {
@@ -1555,7 +1570,6 @@ struct Control {
         const std::string P = presetKey(e, s); if (st[P + "on"] < 0.5f) return;
         for (int i : engIdx(e)) set("t" + std::to_string(t + 1) + "." + kEng[e].key + "." + std::to_string(i), st[P + std::to_string(i)], -1);
         if (const auto it = st.find(P + "pg"); it != st.end()) set("t" + std::to_string(t + 1) + ".pg." + kEng[e].key, it->second, -1);
-        curPre_[t] = s; curPreE_[t] = e; ptlApply(t); srv.broadcast(precurMsg(t));
         (void)from;
     }
     void presetSave(int t, int s) {
@@ -1626,7 +1640,7 @@ struct Control {
         std::map<std::string, float> keepF; std::map<std::string, std::string> keepS;   // el montaje MIDI no cambia
         // las combinaciones del máster (cb.0. … cb.7.) tampoco: son de Jorge, fijas (8-12-2026); las de la memoria se ignoran
         const auto combo = [](const std::string& k) { return k.size() > 4 && k.compare(0, 3, "cb.") == 0 && k[3] >= '0' && k[3] <= '9' && k[4] == '.'; };
-        for (auto& [k, v] : st) if (k.rfind("midi.", 0) == 0 || k == "rec.stems" || k.rfind("ptl.", 0) == 0 || combo(k)) keepF[k] = v;   // y el Preset level   // el montaje (MIDI), si se graba multipista y los combos no cambian
+        for (auto& [k, v] : st) if (k.rfind("midi.", 0) == 0 || k == "rec.stems" || combo(k)) keepF[k] = v;   // el montaje (MIDI), si se graba multipista y los combos no cambian
         for (auto& [k, v] : ss) if (k.rfind("midi.", 0) == 0 || combo(k)) keepS[k] = v;
         const std::string keep = file; file = f; load(); file = keep;
         for (auto it = st.begin(); it != st.end();) it = combo(it->first) ? st.erase(it) : std::next(it);
@@ -1634,7 +1648,6 @@ struct Control {
         for (auto& [k, v] : keepF) st[k] = v;
         for (auto& [k, v] : keepS) ss[k] = v;
         performanceOff();
-        for (int t = 1; t < NT; ++t) { curPre_[t] = -1; ptlApply(t); srv.broadcast(precurMsg(t)); }   // tras una memoria no se sabe qué preset suena: sin Preset level
         au.cmds.push({K_ALLOFF, 0, 0, 0, 0});   // notas sueltas de la configuración anterior, fuera
         pushAll(); mapDirty = true; dirty = true; dirtyAt = std::chrono::steady_clock::now();
         srv.broadcast("state " + stateJson()); srv.broadcast("memmsg loaded " + n);
@@ -2069,7 +2082,7 @@ struct Control {
         if ((k.size() > 3 && (k.compare(k.size() - 3, 3, ".ch") == 0 || k.compare(k.size() - 4, 4, ".eng") == 0)) || k == "d.kit" || k == "samp.sel" || k == "midi.mixch" || k == "midi.fb") mapDirty = true;
         if (k == "midi.mixch") gMixCh = mixCh();
         if (k == "cb.amt") cbDirty = true;
-        if (k.rfind("ptl.", 0) == 0 || (k.size() == 6 && k[0] == 't' && k.compare(2, 4, ".eng") == 0) || (k.size() > 6 && k[0] == 't' && k.compare(2, 4, ".pg.") == 0)) for (int t = 1; t < NT; ++t) ptlApply(t);
+        if ((k.size() == 6 && k[0] == 't' && k.compare(2, 4, ".eng") == 0) || (k.size() > 6 && k[0] == 't' && k.compare(2, 4, ".pg.") == 0)) for (int t = 1; t < NT; ++t) pgApply(t);
         if (from != -1 && learn_ >= 0 && macroable(k)) learnTouch(k, old, v);
         else if (from != -1 && cbCur_ >= 0 && k.rfind("m.", 0) == 0) comboEdit(k, old, v);
     }
@@ -2081,7 +2094,7 @@ struct Control {
         for (auto& [k, v] : st) { Cmd c; if (toCmd(k, v, c)) au.cmds.push(c); }
         for (int pad = 0; pad < kPads; ++pad) assignPad(pad);
         assignBreak(false);
-        for (int t = 1; t < NT; ++t) ptlApply(t);   // ganancia interna de cada pista (volumen del preset) y Preset level
+        for (int t = 1; t < NT; ++t) pgApply(t);   // ganancia interna de cada pista (volumen del preset)
     }
 
     // --- visuales: a las pantallas que han pedido «vis 1», 60 análisis por segundo del máster con los golpes y el reloj
@@ -2115,7 +2128,7 @@ struct Control {
             std::string spec = specJson(); spec.pop_back(); spec += "," + mixSpecJson() + ",\"outs\":" + std::to_string(au.outCh) + ",\"ins\":" + std::to_string(au.inCh) + "}";
             spec.pop_back(); spec += "," + liveSpecJson() + "}";
             midiSeen_ = ~0u;   // que el monitor MIDI se reenvíe a la pantalla nueva
-            srv.send(client, "spec " + spec); srv.send(client, "files " + filesJson()); srv.send(client, "state " + stateJson()); for (int t = 1; t < NT; ++t) srv.send(client, precurMsg(t)); srv.send(client, "memlist " + memList()); srv.send(client, "cblearn " + std::to_string(learn_)); srv.send(client, "learn " + learnJson()); srv.send(client, "sala " + salaJson()); srv.send(client, "trec " + trecLast_); srv.send(client, "trecs " + takesJson()); if (rpActive_) srv.send(client, "rplay " + rpStatus_);
+            srv.send(client, "spec " + spec); srv.send(client, "files " + filesJson()); srv.send(client, "state " + stateJson()); srv.send(client, "memlist " + memList()); srv.send(client, "cblearn " + std::to_string(learn_)); srv.send(client, "learn " + learnJson()); srv.send(client, "sala " + salaJson()); srv.send(client, "trec " + trecLast_); srv.send(client, "trecs " + takesJson()); if (rpActive_) srv.send(client, "rplay " + rpStatus_);
         }
         else if (op == "kb") { int t, n, v; if (is >> t >> n >> v) au.cmds.push({K_NOTE, static_cast<int16_t>(t), static_cast<int16_t>(n), static_cast<int16_t>(v), 0}); }
         else if (op == "panic") au.cmds.push({K_ALLOFF, 0, 0, 0, 0});
